@@ -595,17 +595,27 @@
     const install=$("#installBtn");
     if(install){
       updateInstallButton();
-      // Bind independently of when Chrome decides the app is installable.
       install.addEventListener("click",async()=>{
-        const prompt = deferredPrompt;
-        if(!prompt) return;
-        deferredPrompt=null;
-        updateInstallButton();
+        if(window.matchMedia("(display-mode: standalone)").matches) return;
+
+        install.setAttribute("aria-busy","true");
         try {
-          await prompt.prompt();
-          await prompt.userChoice;
+          // Prefer the modern Web Install API when this Chrome build exposes it.
+          if(typeof navigator.install === "function"){
+            await navigator.install();
+          } else if(deferredPrompt){
+            // beforeinstallprompt events are single-use.
+            const promptEvent=deferredPrompt;
+            deferredPrompt=null;
+            updateInstallButton();
+            await promptEvent.prompt();
+            await promptEvent.userChoice;
+          }
         } catch(error) {
           console.warn("PWA installation prompt failed:", error);
+        } finally {
+          install.removeAttribute("aria-busy");
+          updateInstallButton();
         }
       });
     }
@@ -613,7 +623,10 @@
 
   function updateInstallButton(){
     const button=$("#installBtn");
-    if(button) button.style.display=deferredPrompt && !window.matchMedia("(display-mode: standalone)").matches ? "inline-flex" : "none";
+    if(!button) return;
+    const standalone=window.matchMedia("(display-mode: standalone)").matches;
+    const modernInstall=typeof navigator.install === "function";
+    button.style.display=!standalone && (modernInstall || deferredPrompt) ? "inline-flex" : "none";
   }
 
   window.addEventListener("beforeinstallprompt",(e)=>{
@@ -629,9 +642,15 @@
 
   // Registration must not wait for the external content endpoint.
   if("serviceWorker" in navigator && window.isSecureContext){
-    navigator.serviceWorker.register("./sw.js", {updateViaCache:"none"}).catch(error=>{
-      console.warn("PWA service worker registration failed:", error);
-    });
+    navigator.serviceWorker
+      .register("/mbaiese8385-web/sw.js", {
+        scope:"/mbaiese8385-web/",
+        updateViaCache:"none"
+      })
+      .then(registration=>registration.update())
+      .catch(error=>{
+        console.warn("PWA service worker registration failed:", error);
+      });
   }
 
   if(/iphone|ipad|ipod/i.test(navigator.userAgent) && !window.matchMedia("(display-mode: standalone)").matches){
