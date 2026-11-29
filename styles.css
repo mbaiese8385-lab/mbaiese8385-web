@@ -117,6 +117,13 @@ img{max-width:100%;display:block}
 .silhouette:before{content:"";position:absolute;width:68px;height:68px;border-radius:50%;background:#c7c2bd;left:50%;top:28%;transform:translate(-50%,-50%)}
 .silhouette:after{content:"";position:absolute;width:145px;height:105px;border-radius:80px 80px 26px 26px;background:#c7c2bd;left:50%;top:62%;transform:translate(-50%,-50%)}
 .mem-card strong{display:block;font-family:var(--serif);font-size:22px;line-height:1.2;font-weight:500;color:#555;padding:0 6px}
+.memoriam-carousel-wrap{width:100%;aspect-ratio:3/4;margin:0 auto 16px;border-radius:12px;overflow:hidden;background:#f1efec}
+.memoriam-carousel-wrap .photo-carousel{height:100%}
+.memoriam-carousel-wrap .carousel-slide img{object-fit:contain;object-position:center;background:#f1efec}
+.memoriam-carousel-wrap .carousel-photo-open{background:#f1efec}
+.memoriam-carousel-wrap .media-placeholder{height:100%}
+.memoriam-carousel-wrap .silhouette{height:100%;aspect-ratio:auto;margin:0;border-radius:0}
+
 
 .future-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
 .future-card{border:1px solid var(--line);border-radius:22px;overflow:hidden;background:#fff;box-shadow:var(--shadow)}
