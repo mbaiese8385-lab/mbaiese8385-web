@@ -6,6 +6,21 @@
   let remoteData = null;
   let currentMemoriamItems = [];
   let carouselCleanups = [];
+  const ADMIN_DEVICE_KEY = "mba83-admin-device";
+  const ADMIN_URL = "https://docs.google.com/spreadsheets/d/11tNz5exGYpiwVmcJuMCGclZHqrlamjI5hxnUK2N804w/edit";
+
+  function activateAdminDeviceFromUrl(){
+    const url = new URL(window.location.href);
+    if(url.searchParams.get("mbaAdmin")==="1"){
+      localStorage.setItem(ADMIN_DEVICE_KEY,"1");
+      url.searchParams.delete("mbaAdmin");
+      history.replaceState(null,"",url.pathname + (url.search ? url.search : "") + url.hash);
+    }
+  }
+
+  function isAdminDevice(){
+    return localStorage.getItem(ADMIN_DEVICE_KEY)==="1";
+  }
 
   const $ = (s, el=document) => el.querySelector(s);
   const $$ = (s, el=document) => [...el.querySelectorAll(s)];
@@ -66,6 +81,7 @@
         <div id="mobilePanel" class="mobile-panel">
           <div class="container">
             ${C.nav[lang].map(([r,l])=>`<a href="#${r}">${l}</a>`).join("")}
+            ${isAdminDevice() ? `<a class="admin-edit-link" href="${ADMIN_URL}" target="_blank" rel="noopener">${lang==="es"?"Editar web":"Edit website"}</a>` : ""}
           </div>
         </div>
       </header>`;
@@ -107,6 +123,7 @@
               <div class="hero-buttons">
                 <a class="btn btn-primary" href="#next">${lang==="es"?"Ver próximas celebraciones":"See next reunions"}</a>
                 <a class="btn btn-secondary" href="#madrid2023">${lang==="es"?"Explorar recuerdos":"Explore memories"}</a>
+                ${isAdminDevice() ? `<a class="btn btn-secondary admin-edit-btn" href="${ADMIN_URL}" target="_blank" rel="noopener">${lang==="es"?"Editar web":"Edit website"}</a>` : ""}
               </div>
             </div>
           </div>
@@ -662,6 +679,7 @@
 
   window.addEventListener("hashchange",render);
   window.addEventListener("DOMContentLoaded",async()=>{
+    activateAdminDeviceFromUrl();
     remoteData = await loadPublicData();
     render();
   });
