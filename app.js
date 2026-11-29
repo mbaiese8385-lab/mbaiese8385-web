@@ -85,6 +85,7 @@
     ["madrid2023","2023", lang==="es"?"40 Aniv. Madrid 2023":"40th Anniversary Madrid 2023", lang==="es"?"Recuerdos del encuentro de Madrid.":"Memories from the Madrid gathering."],
     ["anniversary2025","2025", lang==="es"?"40 Aniv. 2025":"40th Anniversary 2025", lang==="es"?"Fotos, vídeos y documentos.":"Photos, videos and documents."],
     ["moments",lang==="es"?"83–hoy":"83–today", t("moments"), lang==="es"?"Encuentros y recuerdos fuera de las celebraciones generales.":"Gatherings and memories outside the main class celebrations."],
+    ["memoriam","In Memoriam","In Memoriam", lang==="es"?"Un espacio para recordar a los compañeros que ya no están con nosotros.":"A space to remember classmates who are no longer with us."],
     ["next","2028 · 2030", lang==="es"?"Próximamente":"Next", lang==="es"?"Las próximas grandes celebraciones.":"The next major reunions."]
   ];
 
