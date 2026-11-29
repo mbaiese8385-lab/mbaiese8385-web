@@ -325,9 +325,34 @@
         .map(({__order,...p})=>p);
       return {...x, photos};
     });
+    function memoriamSortKey(item){
+      const explicit = String(item?.sortName || item?.sortKey || "").trim();
+      if(explicit) return explicit;
+
+      let name = String(item?.name || "")
+        .replace(/\s+-\s+.*$/, "")
+        .replace(/\s*\([^)]*\)\s*$/, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if(!name) return "";
+
+      const tokens = name.split(" ");
+      const given = new Set([
+        "mª","ma","maría","maria","josé","jose","jesús","jesus","ana","isabel",
+        "juan","carlos","javier","pedro","joaquín","joaquin","guillermo","antonio",
+        "francisco","paco","manuel","miguel","luis","fernando","rafael","ramón","ramon",
+        "ignacio","eduardo","enrique","alberto","alejandro","ricardo","roberto","santiago",
+        "teresa","carmen","pilar","cristina","marta","elena","rosa","mercedes","beatriz"
+      ]);
+
+      let i=0;
+      while(i < tokens.length-1 && given.has(tokens[i].toLocaleLowerCase("es"))) i++;
+      return tokens.slice(i).join(" ") || name;
+    }
+
     items.sort((a,b)=>{
-      const aKey = String(a.sortName || a.sortKey || a.name || "").trim();
-      const bKey = String(b.sortName || b.sortKey || b.name || "").trim();
+      const aKey = memoriamSortKey(a);
+      const bKey = memoriamSortKey(b);
       return aKey.localeCompare(bKey, lang==="es" ? "es" : "en", {sensitivity:"base"});
     });
     currentMemoriamItems = items;
