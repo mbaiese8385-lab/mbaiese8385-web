@@ -163,7 +163,7 @@ img{max-width:100%;display:block}
   .header-inner{height:auto;min-height:64px;padding:8px 0;gap:8px;min-width:0}
   .brand-mini{flex:1 1 auto;min-width:44px}
   .brand-mini strong{display:none}.brand-mini img{width:44px;height:44px;flex:none}
-  .header-actions{flex:0 0 auto;min-width:0;max-width:none;gap:6px;flex-wrap:nowrap;justify-content:flex-end;margin-right:52px}
+  .header-actions{flex:0 0 auto;min-width:0;max-width:none;gap:6px;flex-wrap:nowrap;justify-content:flex-end;margin-right:82px}
   .lang-switch{flex:none}
   .lang-switch button{font-size:14px;padding:6px 8px;min-height:36px}
   .menu-btn{flex:none;width:44px;height:44px;font-size:20px;margin:0}
@@ -182,9 +182,10 @@ img{max-width:100%;display:block}
   .footer-inner{display:block}.footer-note{margin-top:12px}
 }
 @media(max-width:430px){
-  .lang-switch button{padding:6px 8px}
+  .lang-switch{display:none}
   .brand-mini strong{display:none}
   .install-btn{display:none!important}
+  .header-actions{margin-right:82px}
   .memoriam-grid{grid-template-columns:1fr}
 }
 
