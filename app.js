@@ -312,11 +312,17 @@
     }
 
     // Compatibility with the older one-photo model.
+    // In Memoriam uses a maximum of two photos. The one marked as primary is shown first.
     items = (items || []).map(x => {
-      let photos = Array.isArray(x.photos) ? x.photos : [];
+      let photos = Array.isArray(x.photos) ? x.photos.filter(p=>p && p.url) : [];
       if(!photos.length && x.photoUrl){
         photos = [{id:`${x.id || "mem"}-legacy`,url:x.photoUrl,primary:true}];
       }
+      photos = photos
+        .map((p,index)=>({...p,__order:index}))
+        .sort((a,b)=>(b.primary===true)-(a.primary===true) || a.__order-b.__order)
+        .slice(0,2)
+        .map(({__order,...p})=>p);
       return {...x, photos};
     });
     currentMemoriamItems = items;
@@ -324,19 +330,16 @@
     let cards = "";
     if(items.length){
       cards = items.map(x=>{
-        const primary = x.photos.find(p=>p.primary) || x.photos[0] || null;
-        const count = x.photos.length;
+        const name = x.name || "";
+        const media = x.photos.length
+          ? visualPhotoCarousel({...x,photos:x.photos},`<div class="silhouette" aria-hidden="true"></div>`,name)
+          : `<div class="media-placeholder"><div class="silhouette" aria-hidden="true"></div></div>`;
         return `
-          <button class="mem-card mem-open" type="button" data-mem-id="${escapeHtml(x.id || "")}" aria-label="${escapeHtml(x.name || "")}">
-            ${primary && primary.url
-              ? `<img class="memoriam-photo" src="${primary.url}" alt="${escapeHtml(x.name || "")}" loading="lazy" onerror="this.outerHTML='<div class=&quot;silhouette&quot; aria-hidden=&quot;true&quot;></div>'">`
-              : `<div class="silhouette" aria-hidden="true"></div>`}
-            <strong>${escapeHtml(x.name || "")}</strong>
-            <div class="mem-card-foot">
-              ${x.sample ? `<span class="badge">${t("sample")}</span>` : ``}
-              ${count>1 ? `<span class="photo-count">${count} ${t("photosCount")}</span>` : ``}
-            </div>
-          </button>`;
+          <article class="mem-card">
+            <div class="memoriam-carousel-wrap">${media}</div>
+            <strong>${escapeHtml(name)}</strong>
+            ${x.sample ? `<div class="mem-card-foot"><span class="badge">${t("sample")}</span></div>` : ``}
+          </article>`;
       }).join("");
     } else if(remoteData) {
       cards = `<p>${lang==="es"?"Todavía no hay compañeros publicados en este espacio.":"No classmates have been published in this space yet."}</p>`;
@@ -348,45 +351,9 @@
           <div class="eyebrow">MBA 83-85</div><h1>In Memoriam</h1><p>${t("memoriamLead")}</p>
         </div></section>
         <section class="section soft"><div class="container"><div class="memoriam-grid">${cards}</div></div></section>
-      </main>
-      <div id="memModal" class="mem-modal" aria-hidden="true">
-        <div class="mem-modal-backdrop" data-close-mem></div>
-        <div class="mem-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="memModalTitle">
-          <button class="mem-modal-close" type="button" data-close-mem aria-label="${t("close")}">×</button>
-          <h2 id="memModalTitle"></h2>
-          <div id="memGallery" class="mem-gallery"></div>
-        </div>
-      </div>`;
+      </main>`;
   }
 
-  function openMemoriamGallery(id){
-    const item = currentMemoriamItems.find(x => String(x.id) === String(id));
-    if(!item) return;
-    const modal = $("#memModal");
-    const title = $("#memModalTitle");
-    const gallery = $("#memGallery");
-    if(!modal || !title || !gallery) return;
-
-    title.textContent = item.name || "";
-    gallery.innerHTML = (item.photos || []).length
-      ? item.photos.map((p,i)=> p.url
-          ? `<figure><img src="${p.url}" alt="${escapeHtml(item.name || "")} ${i+1}" loading="lazy"><figcaption>${p.primary ? (lang==="es"?"Foto principal":"Main photo") : ""}</figcaption></figure>`
-          : `<figure><div class="gallery-placeholder"><div class="silhouette" aria-hidden="true"></div></div><figcaption>${p.primary ? (lang==="es"?"Foto principal":"Main photo") : ""}</figcaption></figure>`
-        ).join("")
-      : `<p>${lang==="es"?"No hay fotografías disponibles.":"No photographs are available."}</p>`;
-
-    modal.classList.add("open");
-    modal.setAttribute("aria-hidden","false");
-    document.body.classList.add("modal-open");
-  }
-
-  function closeMemoriamGallery(){
-    const modal = $("#memModal");
-    if(!modal) return;
-    modal.classList.remove("open");
-    modal.setAttribute("aria-hidden","true");
-    document.body.classList.remove("modal-open");
-  }
 
   function futureCard(key){
     const x=C.future[key], img=C.meta[x.imageKey];
