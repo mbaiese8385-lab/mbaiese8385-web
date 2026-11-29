@@ -235,9 +235,12 @@
     const cards = items.length ? items.map(x => {
       const href = x.url && x.url !== "#pending" ? x.url : "#pending";
       const label = x.title?.[lang] || x.title || (city==="madrid" ? (lang==="es"?"Comida de Madrid":"Madrid lunch") : (lang==="es"?"Comida de Barcelona":"Barcelona lunch"));
+      const rawYear = String(x.year || x.date || "");
+      const yearMatch = rawYear.match(/(?:19|20)\\d{2}/);
+      const year = yearMatch ? yearMatch[0] : rawYear;
       return `
       <div class="lunch-card">
-        <div class="lunch-art"><span>${x.date || ""}</span></div>
+        <div class="lunch-art"><span>${year}</span></div>
         <div class="body">
           ${x.sample ? `<span class="badge">${t("sample")}</span>` : ``}
           <h3>${label}</h3>
