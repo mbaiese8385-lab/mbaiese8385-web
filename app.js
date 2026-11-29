@@ -325,6 +325,11 @@
         .map(({__order,...p})=>p);
       return {...x, photos};
     });
+    items.sort((a,b)=>{
+      const aKey = String(a.sortName || a.sortKey || a.name || "").trim();
+      const bKey = String(b.sortName || b.sortKey || b.name || "").trim();
+      return aKey.localeCompare(bKey, lang==="es" ? "es" : "en", {sensitivity:"base"});
+    });
     currentMemoriamItems = items;
 
     let cards = "";
