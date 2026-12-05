@@ -33,5 +33,8 @@ for city in ('madrid','barcelona'):
             old=previous.get('albums',{}).get(item['id'])
             if old and old.get('url')==url: albums[item['id']]=old
             print(f"Album {item['id']} unavailable: {type(error).__name__}")
-result={'updatedAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),'albums':albums}
-path.write_text(json.dumps(result,ensure_ascii=False,separators=(',',':'))+'\n')
+if albums != previous.get('albums'):
+    result={'updatedAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),'albums':albums}
+    path.write_text(json.dumps(result,ensure_ascii=False,separators=(',',':'))+'\n')
+else:
+    print('Photo index unchanged')
