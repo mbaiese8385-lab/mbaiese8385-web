@@ -1,0 +1,31 @@
+name: Update shared photo albums
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-albums.yml'
+      - 'scripts/sync-albums.py'
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: shared-photo-albums
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read published Google Photos albums
+        run: python3 scripts/sync-albums.py
+      - name: Save updated photo index
+        run: |
+          git add albums.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'MBA photo albums'
+          git config user.email 'mba-albums@users.noreply.github.com'
+          git commit -m 'Refresh published photo albums'
+          git pull --rebase origin main
+          git push origin HEAD:main

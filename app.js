@@ -32,28 +32,45 @@
     })[ch]);
   }
 
-  function loadPublicData(){
-    const endpoint = C.meta.publicDataEndpoint;
+  const lunchAlbumCache = new Map();
+  const lunchAlbumPending = new Map();
+  const lunchAlbumErrors = new Map();
+  let requestSequence = 0;
+
+  function requestPublicData(params, timeoutMs=20000){
+    const endpoint=C.meta.publicDataEndpoint;
     if(!endpoint) return Promise.resolve(null);
-
-    return new Promise((resolve) => {
-      const callbackName = "__mbaPublicData_" + Date.now();
-      const script = document.createElement("script");
-      const timeout = setTimeout(() => finish(null), 7000);
-
+    return new Promise(resolve=>{
+      const callbackName="__mbaPublicData_"+Date.now()+"_"+(++requestSequence);
+      const script=document.createElement("script");
+      let settled=false;
+      const timeout=setTimeout(()=>finish(null),timeoutMs);
       function finish(data){
-        clearTimeout(timeout);
-        try { delete window[callbackName]; } catch(e) {}
-        script.remove();
-        resolve(data || null);
+        if(settled)return;settled=true;clearTimeout(timeout);
+        // A late Apps Script reply is harmless after a timeout.
+        window[callbackName]=()=>{};
+        setTimeout(()=>{try{delete window[callbackName]}catch(e){}},60000);
+        script.remove();resolve(data||null);
       }
-
-      window[callbackName] = (data) => finish(data);
-      script.onerror = () => finish(null);
-      const sep = endpoint.includes("?") ? "&" : "?";
-      script.src = endpoint + sep + "action=publicData&callback=" + encodeURIComponent(callbackName) + "&_=" + Date.now();
+      window[callbackName]=finish;
+      script.onerror=()=>finish(null);
+      const query=new URLSearchParams({...params,callback:callbackName,_:String(Date.now())});
+      script.src=endpoint+(endpoint.includes("?")?"&":"?")+query;
       document.head.appendChild(script);
     });
+  }
+  function loadPublicData(){return requestPublicData({action:"publicData"},12000);}
+  function loadLunchAlbum(id){
+    if(lunchAlbumCache.has(id))return Promise.resolve(lunchAlbumCache.get(id));
+    if(lunchAlbumPending.has(id))return lunchAlbumPending.get(id);
+    const pending=fetch("https://raw.githubusercontent.com/mbaiese8385-lab/mbaiese8385-web/main/albums.json?_="+Date.now(),{cache:"no-store"})
+    .then(response=>{if(!response.ok)throw new Error("PHOTO_INDEX_PENDING");return response.json();})
+    .then(index=>{
+      const album=index.albums?.[id];
+      if(!Array.isArray(album?.photos)||!album.photos.length)throw new Error("PHOTO_INDEX_PENDING");
+      lunchAlbumCache.set(id,album);lunchAlbumErrors.delete(id);return album;
+    }).catch(()=>{const error=new Error(lang==="es"?"Estamos preparando las fotos de este álbum. Se actualizan automáticamente; vuelve a intentarlo en unos minutos.":"We are preparing this album’s photos. They update automatically; please try again in a few minutes.");lunchAlbumErrors.set(id,error.message);throw error;}).finally(()=>lunchAlbumPending.delete(id));
+    lunchAlbumPending.set(id,pending);return pending;
   }
 
   function logo(srcClass=""){
@@ -238,47 +255,67 @@
       </main>`;
   }
 
+  function lunchItems(city){
+    return remoteData?.lunches?.[city] || (C.lunches[city]||[]).map(x=>({...x,sample:true}));
+  }
+  function lunchYearLabel(item){
+    const raw=String(item.year||item.date||"");
+    if(raw==="2023-")return lang==="es"?"2023 y anteriores":"2023 and earlier";
+    return raw.match(/(?:19|20)\d{2}/)?.[0]||raw;
+  }
+  function lunchAlbumRoute(city,id){return "album/"+city+"/"+encodeURIComponent(id);}
   function lunches(city){
-    const cityName = city==="madrid" ? "Madrid" : "Barcelona";
-    const note = city==="madrid" ? t("lunchNoteMadrid") : t("lunchNoteBarcelona");
-
-    let items = null;
-    if(remoteData && remoteData.lunches && Array.isArray(remoteData.lunches[city])){
-      items = remoteData.lunches[city];
-    } else {
-      items = C.lunches[city].map(x => ({...x, sample:true}));
-    }
-
-    const cards = items.length ? items.map(x => {
-      const href = x.url && x.url !== "#pending" ? x.url : "#pending";
-      const label = x.title?.[lang] || x.title || (city==="madrid" ? (lang==="es"?"Comida de Madrid":"Madrid lunch") : (lang==="es"?"Comida de Barcelona":"Barcelona lunch"));
-      const rawYear = String(x.year || x.date || "");
-      const yearMatch = rawYear.match(/(?:19|20)\\d{2}/);
-      const year = yearMatch ? yearMatch[0] : rawYear;
-      return `
-      <div class="lunch-card">
-        <div class="lunch-art"><span>${year}</span></div>
-        <div class="body">
-          ${x.sample ? `<span class="badge">${t("sample")}</span>` : ``}
-          <h3>${label}</h3>
-          ${href==="#pending"
-            ? `<div class="card-cta">${t("photos")} · ${t("pending")}</div>`
-            : `<a class="card-cta" href="${href}" target="_blank" rel="noopener">${t("photos")} →</a>`}
-        </div>
-      </div>`;
-    }).join("") : `<p>${lang==="es"?"Todavía no hay comidas publicadas.":"No lunches have been published yet."}</p>`;
-
-    return `
-      <main>
-        <section class="page-hero"><div class="container">
-          <div class="eyebrow">${t("lunchArchive")}</div>
-          <h1>${cityName}</h1><p>${note}</p>
-        </div></section>
-        <section class="section"><div class="container">
-          <div class="note-box">${note}</div>
-          <div class="lunch-grid">${cards}</div>
-        </div></section>
-      </main>`;
+    const cityName=city==="madrid"?"Madrid":"Barcelona";
+    const note=city==="madrid"?t("lunchNoteMadrid"):t("lunchNoteBarcelona");
+    const cards=lunchItems(city).map(x=>{
+      const year=lunchYearLabel(x),label=x.title?.[lang]||x.title?.es||(lang==="es"?"Comida de ":"Lunch in ")+cityName;
+      const route=lunchAlbumRoute(city,x.id||"");
+      const album=lunchAlbumCache.get(x.id);
+      const ready=x.id&&!x.sample&&x.url&&x.url!=="#pending";
+      return `<article class="lunch-card">
+        ${ready?`<a class="lunch-art lunch-cover" href="#${escapeHtml(route)}" data-lunch-cover="${escapeHtml(x.id)}" aria-label="${escapeHtml((lang==="es"?"Ver fotos de ":"View photos of ")+label+" "+year)}">
+          ${album?`<img src="${escapeHtml(album.coverUrl)}" alt="${escapeHtml(label)}" loading="lazy">`:`<span class="album-cover-status">${lang==="es"?"Cargando portada…":"Loading cover…"}</span>`}
+          <span class="lunch-cover-year">${escapeHtml(year)}</span></a>`:`<div class="lunch-art"><span>${escapeHtml(year)}</span></div>`}
+        <div class="body">${x.sample?`<span class="badge">${t("sample")}</span>`:""}
+          <h3>${escapeHtml(label)}</h3>
+          ${ready?`<a class="card-cta" href="#${escapeHtml(route)}">${lang==="es"?"Ver fotos":"View photos"}</a>`:`<div class="card-cta">${t("photos")} · ${t("pending")}</div>`}
+        </div></article>`;
+    }).join("")||`<p>${lang==="es"?"Todavía no hay comidas publicadas.":"No lunches have been published yet."}</p>`;
+    return `<main><section class="page-hero"><div class="container"><div class="eyebrow">${t("lunchArchive")}</div><h1>${cityName}</h1><p>${note}</p></div></section>
+      <section class="section"><div class="container"><div class="note-box">${note}</div><div class="lunch-grid">${cards}</div></div></section></main>`;
+  }
+  function lunchGallery(route){
+    const parts=route.split("/"),city=parts[1];
+    let id;try{id=decodeURIComponent(parts[2]||"")}catch(e){return lunches("madrid")}
+    if(!["madrid","barcelona"].includes(city))return home();
+    const cityName=city==="madrid"?"Madrid":"Barcelona",es=lang==="es";
+    const item=lunchItems(city).find(x=>x.id===id);
+    const title=(es?"Comida de ":"Lunch in ")+cityName+(item?" · "+lunchYearLabel(item):"");
+    const album=lunchAlbumCache.get(id),error=lunchAlbumErrors.get(id);
+    const photos=album?.photos||[];
+    let content;
+    if(!item)content=`<p>${es?"Esta comida no está disponible.":"This lunch is not available."}</p>`;
+    else if(error)content=`<p role="alert">${escapeHtml(error)}</p><button class="btn btn-primary" type="button" data-album-retry="${escapeHtml(id)}">${es?"Volver a intentar":"Try again"}</button>`;
+    else if(!album)content=`<p class="album-loading" role="status" data-album-load="${escapeHtml(id)}">${es?"Cargando las fotografías del álbum…":"Loading the album photographs…"}</p>`;
+    else content=`<p class="album-count">${photos.length} ${es?"fotografías · Pulsa una foto para ampliarla":"photographs · Select a photo to enlarge"}</p>
+      <div class="lunch-gallery-grid" data-photo-title="${escapeHtml(title)}">${photos.map((photo,index)=>`<div class="carousel-slide"><button class="lunch-gallery-photo" type="button" data-album-photo="${index}" aria-haspopup="dialog" aria-label="${es?"Ampliar foto":"Enlarge photo"} ${index+1}"><img src="${escapeHtml(photo.thumbnailUrl||photo.url)}" data-full-src="${escapeHtml(photo.url)}" alt="${escapeHtml(title)} · ${index+1}" loading="lazy" decoding="async"></button></div>`).join("")}</div>`;
+    return `<main class="lunch-album-page"><div class="album-toolbar"><div class="container"><a class="btn btn-primary" href="#${city}">${es?"Volver a ":"Back to "}${cityName}</a><span>${escapeHtml(title)}</span></div></div>
+      <section class="section"><div class="container"><h1>${escapeHtml(title)}</h1>${content}
+      ${album?`<div class="album-bottom"><a class="btn btn-primary" href="#${city}">${es?"Volver a ":"Back to "}${cityName}</a><a class="btn btn-secondary" href="${escapeHtml(album.url)}" target="_blank" rel="noopener">${es?"Abrir también en Google Photos":"Also open in Google Photos"}</a></div>`:""}</div></section></main>`;
+  }
+  function initLunchAlbumUI(openPhoto){
+    $$("[data-lunch-cover]").forEach(cover=>{
+      const id=cover.dataset.lunchCover;
+      loadLunchAlbum(id).then(album=>{
+        if(!cover.isConnected)return;
+        const image=document.createElement("img");image.src=album.coverUrl;image.alt=album.title?.[lang]||album.title?.es||"";
+        cover.querySelector("img")?.remove();cover.querySelector(".album-cover-status")?.remove();cover.prepend(image);
+      }).catch(()=>{const status=cover.querySelector(".album-cover-status");if(status)status.textContent=lang==="es"?"Ver fotografías":"View photographs";});
+    });
+    const loader=$("[data-album-load]");
+    if(loader){const route=currentRoute();loadLunchAlbum(loader.dataset.albumLoad).catch(()=>{}).finally(()=>{if(currentRoute()===route)render();});}
+    $$("[data-album-retry]").forEach(button=>button.addEventListener("click",()=>{lunchAlbumErrors.delete(button.dataset.albumRetry);render();}));
+    $$("[data-album-photo]").forEach(button=>button.addEventListener("click",()=>openPhoto(button.closest(".lunch-gallery-grid"),Number(button.dataset.albumPhoto),button)));
   }
 
   function moments(){
@@ -451,6 +488,7 @@
   }
 
   function routeContent(route){
+    if(route.startsWith("album/")) return lunchGallery(route);
     if(route==="home") return home();
     if(route==="madrid2023") return historical("madrid2023");
     if(route==="anniversary2025") return historical("anniversary2025");
@@ -478,7 +516,7 @@
     document.documentElement.lang=lang;
     document.title = `${C.meta.name} · ${route==="home"?(lang==="es"?"Inicio":"Home"):route}`;
     document.getElementById("app").innerHTML = header()+routeContent(route)+footer()+photoLightboxMarkup();
-    $$(".nav-link").forEach(a=>a.classList.toggle("active",a.dataset.route===route));
+    $$(".nav-link").forEach(a=>a.classList.toggle("active",a.dataset.route===(route.startsWith("album/")?route.split("/")[1]:route)));
     bindUI();
     window.scrollTo(0,0);
   }
@@ -547,7 +585,7 @@
     });
     return (carousel,index,button)=>{
       sourceCarousel=carousel;opener=button;
-      photos=[...carousel.querySelectorAll(".carousel-slide img")].map(img=>({url:img.src,alt:img.alt}));
+      photos=[...carousel.querySelectorAll(".carousel-slide img")].map(img=>({url:img.dataset.fullSrc||img.src,alt:img.alt}));
       if(!photos.length)return;
       $("#photoLightboxTitle").textContent=carousel.dataset.photoTitle||(lang==="es"?"Fotos":"Photos");
       track.innerHTML=photos.map(photo=>`<div class="photo-lightbox-slide"><img src="${escapeHtml(photo.url)}" alt="${escapeHtml(photo.alt)}" draggable="false"></div>`).join("");
@@ -601,6 +639,7 @@
   function bindUI(){
     const openPhoto=initPhotoLightbox();
     initCarousels(openPhoto);
+    initLunchAlbumUI(openPhoto);
     $$("[data-lang]").forEach(btn=>btn.addEventListener("click",()=>{
       lang=btn.dataset.lang;localStorage.setItem("mba83-lang",lang);render();
     }));
@@ -684,3 +723,4 @@
     render();
   });
 })();
+
