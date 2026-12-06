@@ -82,6 +82,20 @@
     }
     throw new Error("PHOTO_INDEX_PENDING");
   }
+  function albumForItem(item){
+    if(!item?.id || !lunchAlbumIndex?.albums) return null;
+    return lunchAlbumIndex.albums[item.id] || null;
+  }
+  function enrichWithAlbum(item){
+    const album=albumForItem(item);
+    if(!album) return item;
+    return {
+      ...item,
+      coverUrl:album.coverUrl || item.coverUrl || "",
+      photos:Array.isArray(album.photos) && album.photos.length ? album.photos : (item.photos||[]),
+      albumUrl:album.albumUrl || album.url || item.albumUrl || item.photosUrl || item.url || ""
+    };
+  }
   function findAlbumForLunch(index,id){
     const albums=Object.values(index?.albums||{});
     let album=index?.albums?.[id];
@@ -93,13 +107,17 @@
       String(candidate?.year||candidate?.date||"").trim()===identity.year
     )||null;
   }
-  async function primeLunchAlbums(){
+  async function primePublishedAlbums(){
     const index=await loadAlbumIndex();
-    for(const city of ["madrid","barcelona"]){
-      for(const item of lunchItems(city)){
+
+    // Keep lunch routes fast and backwards compatible.
+    const lunchGroups=remoteData?.lunches||{};
+    for(const items of Object.values(lunchGroups)){
+      if(!Array.isArray(items)) continue;
+      for(const item of items){
         const id=String(item.id||"");
         if(!id) continue;
-        const album=findAlbumForLunch(index,id);
+        const album=findAlbumForLunch(index,id) || index.albums?.[id];
         if(Array.isArray(album?.photos) && album.photos.length){
           lunchAlbumCache.set(id,album);
           lunchAlbumErrors.delete(id);
@@ -270,7 +288,8 @@
       return items.map((url,i)=>linkButton(url, items.length>1 ? `${label} ${i+1}` : label)).join("");
     }
 
-    const eventCards = events && events.length ? events.map(ev => {
+    const eventCards = events && events.length ? events.map(rawEvent => {
+      const ev = enrichWithAlbum(rawEvent);
       const title = (lang==="en" ? ev.nameEn || ev.name : ev.name) || t("event");
       return `
       <article class="event-card">
@@ -384,7 +403,8 @@
       items = (C.otherMoments || []).map(x => ({...x, sample:true}));
     }
 
-    const cards = items && items.length ? items.map(x => {
+    const cards = items && items.length ? items.map(rawItem => {
+      const x = enrichWithAlbum(rawItem);
       const title = x.title?.[lang] || x.title || "";
       const href = x.photosUrl && x.photosUrl !== "#pending" ? x.photosUrl : "#pending";
       return `
@@ -778,7 +798,7 @@
   window.addEventListener("DOMContentLoaded",async()=>{
     activateAdminDeviceFromUrl();
     remoteData = await loadPublicData();
-    try{ await primeLunchAlbums(); }catch(e){}
+    try{ await primePublishedAlbums(); }catch(e){}
     render();
   });
 })();
