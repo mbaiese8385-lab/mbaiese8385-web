@@ -182,7 +182,7 @@ img{max-width:100%;display:block}
   .footer-inner{display:block}.footer-note{margin-top:12px}
 }
 @media(max-width:430px){
-  .lang-switch{display:none}
+  .lang-switch{display:flex}
   .brand-mini strong{display:none}
   .install-btn{display:none!important}
   .header-actions{margin-right:82px}
