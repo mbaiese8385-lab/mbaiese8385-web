@@ -67,20 +67,24 @@
       "https://raw.githubusercontent.com/mbaiese8385-lab/mbaiese8385-web/main/albums.json?_="+Date.now()
     ];
   }
-  async function loadAlbumIndex(){
-    if(lunchAlbumIndex) return lunchAlbumIndex;
-    for(const url of albumIndexUrls()){
+  async function fetchFreshestAlbumIndex(){
+    const results=await Promise.all(albumIndexUrls().map(async url=>{
       try{
         const response=await fetch(url,{cache:"no-store"});
-        if(!response.ok) continue;
+        if(!response.ok)return null;
         const index=await response.json();
-        if(index && index.albums){
-          lunchAlbumIndex=index;
-          return index;
-        }
-      }catch(e){}
-    }
-    throw new Error("PHOTO_INDEX_PENDING");
+        return index && index.albums ? index : null;
+      }catch(e){return null}
+    }));
+    const valid=results.filter(Boolean);
+    if(!valid.length)throw new Error("PHOTO_INDEX_PENDING");
+    valid.sort((a,b)=>Date.parse(b.updatedAt||0)-Date.parse(a.updatedAt||0));
+    return valid[0];
+  }
+  async function loadAlbumIndex(force=false){
+    if(lunchAlbumIndex && !force) return lunchAlbumIndex;
+    lunchAlbumIndex=await fetchFreshestAlbumIndex();
+    return lunchAlbumIndex;
   }
   function albumForItem(item){
     if(!item?.id || !lunchAlbumIndex?.albums) return null;
@@ -107,6 +111,35 @@
       String(candidate?.year||candidate?.date||"").trim()===identity.year
     )||null;
   }
+  async function refreshPublishedAlbums(){
+    try{
+      const previousUpdatedAt=lunchAlbumIndex?.updatedAt||"";
+      const index=await loadAlbumIndex(true);
+      if(index.updatedAt===previousUpdatedAt)return false;
+
+      lunchAlbumCache.clear();
+      lunchAlbumErrors.clear();
+
+      const lunchGroups=remoteData?.lunches||{};
+      for(const items of Object.values(lunchGroups)){
+        if(!Array.isArray(items))continue;
+        for(const item of items){
+          const id=String(item.id||"");
+          if(!id)continue;
+          const album=findAlbumForLunch(index,id)||index.albums?.[id];
+          if(Array.isArray(album?.photos)&&album.photos.length){
+            lunchAlbumCache.set(id,album);
+          }
+        }
+      }
+
+      render();
+      return true;
+    }catch(e){
+      return false;
+    }
+  }
+
   async function primePublishedAlbums(){
     const index=await loadAlbumIndex();
 
@@ -794,6 +827,12 @@
       const toast=$("#installToast"); if(toast) toast.classList.add("show");
     },1400));
   }
+
+  window.addEventListener("focus",()=>refreshPublishedAlbums());
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState==="visible")refreshPublishedAlbums();
+  });
+  setInterval(()=>refreshPublishedAlbums(),60000);
 
   window.addEventListener("hashchange",render);
   window.addEventListener("DOMContentLoaded",async()=>{
