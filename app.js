@@ -371,7 +371,8 @@
   }
   function normalizeLunchTitle(value){
     const text=String(value||"");
-    return lang==="es" ? text.replace(/^Comida de\s+/,"Comidas de ") : text;
+    if(lang==="es") return text.replace(/^Comida de\s+/,"Comidas de ");
+    return text.replace(/\blunch\b/i,"lunches");
   }
   function lunchYearLabel(item){
     const raw=String(item.year||item.date||"");
