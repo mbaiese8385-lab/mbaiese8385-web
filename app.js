@@ -369,6 +369,10 @@
   function lunchItems(city){
     return remoteData?.lunches?.[city] || (C.lunches[city]||[]).map(x=>({...x,sample:true}));
   }
+  function normalizeLunchTitle(value){
+    const text=String(value||"");
+    return lang==="es" ? text.replace(/^Comida de\s+/,"Comidas de ") : text;
+  }
   function lunchYearLabel(item){
     const raw=String(item.year||item.date||"");
     if(raw==="2023-")return lang==="es"?"2023 y anteriores":"2023 and earlier";
@@ -379,7 +383,7 @@
     const cityName=city==="madrid"?"Madrid":"Barcelona";
     const note=city==="madrid"?t("lunchNoteMadrid"):t("lunchNoteBarcelona");
     const cards=lunchItems(city).map(x=>{
-      const year=lunchYearLabel(x),label=x.title?.[lang]||x.title?.es||(lang==="es"?"Comidas de ":"Lunch in ")+cityName;
+      const year=lunchYearLabel(x),label=normalizeLunchTitle(x.title?.[lang]||x.title?.es||(lang==="es"?"Comidas de ":"Lunch in ")+cityName);
       const route=lunchAlbumRoute(city,x.id||"");
       const album=lunchAlbumCache.get(x.id);
       const ready=x.id&&!x.sample&&x.url&&x.url!=="#pending";
@@ -401,7 +405,7 @@
     if(!["madrid","barcelona"].includes(city))return home();
     const cityName=city==="madrid"?"Madrid":"Barcelona",es=lang==="es";
     const item=lunchItems(city).find(x=>x.id===id);
-    const title=(es?"Comidas de ":"Lunch in ")+cityName+(item?" · "+lunchYearLabel(item):"");
+    const title=normalizeLunchTitle((es?"Comidas de ":"Lunch in ")+cityName+(item?" · "+lunchYearLabel(item):""));
     const album=lunchAlbumCache.get(id),error=lunchAlbumErrors.get(id);
     const photos=album?.photos||[];
     let content;
