@@ -35,6 +35,7 @@
   const lunchAlbumCache = new Map();
   const lunchAlbumPending = new Map();
   const lunchAlbumErrors = new Map();
+  let lunchAlbumIndex = null;
   let requestSequence = 0;
 
   function requestPublicData(params, timeoutMs=20000){
@@ -60,6 +61,52 @@
     });
   }
   function loadPublicData(){return requestPublicData({action:"publicData"},12000);}
+  function albumIndexUrls(){
+    return [
+      new URL("albums.json?_="+Date.now(),window.location.href).href,
+      "https://raw.githubusercontent.com/mbaiese8385-lab/mbaiese8385-web/main/albums.json?_="+Date.now()
+    ];
+  }
+  async function loadAlbumIndex(){
+    if(lunchAlbumIndex) return lunchAlbumIndex;
+    for(const url of albumIndexUrls()){
+      try{
+        const response=await fetch(url,{cache:"no-store"});
+        if(!response.ok) continue;
+        const index=await response.json();
+        if(index && index.albums){
+          lunchAlbumIndex=index;
+          return index;
+        }
+      }catch(e){}
+    }
+    throw new Error("PHOTO_INDEX_PENDING");
+  }
+  function findAlbumForLunch(index,id){
+    const albums=Object.values(index?.albums||{});
+    let album=index?.albums?.[id];
+    if(album) return album;
+    const identity=lunchIdentity(id);
+    if(!identity) return null;
+    return albums.find(candidate =>
+      String(candidate?.city||"").trim().toLowerCase()===identity.city &&
+      String(candidate?.year||candidate?.date||"").trim()===identity.year
+    )||null;
+  }
+  async function primeLunchAlbums(){
+    const index=await loadAlbumIndex();
+    for(const city of ["madrid","barcelona"]){
+      for(const item of lunchItems(city)){
+        const id=String(item.id||"");
+        if(!id) continue;
+        const album=findAlbumForLunch(index,id);
+        if(Array.isArray(album?.photos) && album.photos.length){
+          lunchAlbumCache.set(id,album);
+          lunchAlbumErrors.delete(id);
+        }
+      }
+    }
+  }
   function lunchIdentity(id){
     for(const city of ["madrid","barcelona"]){
       const item=lunchItems(city).find(x=>String(x.id||"")===String(id||""));
@@ -75,28 +122,9 @@
   function loadLunchAlbum(id){
     if(lunchAlbumCache.has(id))return Promise.resolve(lunchAlbumCache.get(id));
     if(lunchAlbumPending.has(id))return lunchAlbumPending.get(id);
-    const albumIndexUrl=new URL("albums.json?_="+Date.now(),window.location.href).href;
-    const rawAlbumIndexUrl="https://raw.githubusercontent.com/mbaiese8385-lab/mbaiese8385-web/main/albums.json?_="+Date.now();
-    const fetchAlbumIndex=()=>fetch(albumIndexUrl,{cache:"no-store"})
-      .then(response=>{if(!response.ok)throw new Error("PHOTO_INDEX_PENDING");return response.json();})
-      .catch(()=>fetch(rawAlbumIndexUrl,{cache:"no-store"}).then(response=>{if(!response.ok)throw new Error("PHOTO_INDEX_PENDING");return response.json();}));
-    const pending=fetchAlbumIndex()
+    const pending=loadAlbumIndex()
     .then(index=>{
-      const albums=Object.values(index.albums||{});
-      let album=index.albums?.[id];
-
-      // The public Sheet and the generated photo index may use different IDs.
-      // Fall back to the stable identity of a lunch: city + year/date.
-      if(!album){
-        const identity=lunchIdentity(id);
-        if(identity){
-          album=albums.find(candidate =>
-            String(candidate?.city||"").trim().toLowerCase()===identity.city &&
-            String(candidate?.year||candidate?.date||"").trim()===identity.year
-          );
-        }
-      }
-
+      const album=findAlbumForLunch(index,id);
       if(!Array.isArray(album?.photos)||!album.photos.length)throw new Error("PHOTO_INDEX_PENDING");
       lunchAlbumCache.set(id,album);lunchAlbumErrors.delete(id);return album;
     }).catch(()=>{const error=new Error(lang==="es"?"Estamos preparando las fotos de este álbum. Se actualizan automáticamente; vuelve a intentarlo en unos minutos.":"We are preparing this album’s photos. They update automatically; please try again in a few minutes.");lunchAlbumErrors.set(id,error.message);throw error;}).finally(()=>lunchAlbumPending.delete(id));
@@ -750,6 +778,7 @@
   window.addEventListener("DOMContentLoaded",async()=>{
     activateAdminDeviceFromUrl();
     remoteData = await loadPublicData();
+    try{ await primeLunchAlbums(); }catch(e){}
     render();
   });
 })();
