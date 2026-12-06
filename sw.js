@@ -1,14 +1,14 @@
 const APP_PATH = "/mbaiese8385-web/";
 const BASE = new URL(APP_PATH, self.location.origin);
 const CACHE_PREFIX = `mba83-85-fam:${BASE.pathname}:`;
-const CACHE = `${CACHE_PREFIX}v17-generic-carousel`;
+const CACHE = `${CACHE_PREFIX}v18-live-album-refresh`;
 
 const SHELL = [
   "",
   "index.html",
-  "styles.css?v=17",
+  "styles.css?v=18",
   "data.js",
-  "app.js?v=17",
+  "app.js?v=18",
   "manifest.webmanifest",
   "assets/mba83-85-fam-logo.png",
   "assets/mba83-85-fam-logo-square.jpg",
