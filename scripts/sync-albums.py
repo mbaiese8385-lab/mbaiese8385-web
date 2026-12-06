@@ -58,7 +58,7 @@ for source_path,item,url in iter_album_records(records):
     try:
         html=read(url,GOOGLE_PHOTOS_HOSTS)
         html=html.replace('\\u003d','=').replace('\\u0026','&').replace('\\/','/').replace('&amp;','&')
-        urls=list(dict.fromkeys(re.findall(r'https://lh3\\.googleusercontent\\.com/pw/[A-Za-z0-9_-]+',html)))
+        urls=list(dict.fromkeys(re.findall(r'https://lh3\.googleusercontent\.com/pw/[A-Za-z0-9_-]+',html)))
         if not urls:
             raise ValueError('No shared photographs found')
         albums[item_id]={
