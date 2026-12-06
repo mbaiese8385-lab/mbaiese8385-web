@@ -379,7 +379,7 @@
     const cityName=city==="madrid"?"Madrid":"Barcelona";
     const note=city==="madrid"?t("lunchNoteMadrid"):t("lunchNoteBarcelona");
     const cards=lunchItems(city).map(x=>{
-      const year=lunchYearLabel(x),label=x.title?.[lang]||x.title?.es||(lang==="es"?"Comida de ":"Lunch in ")+cityName;
+      const year=lunchYearLabel(x),label=x.title?.[lang]||x.title?.es||(lang==="es"?"Comidas de ":"Lunch in ")+cityName;
       const route=lunchAlbumRoute(city,x.id||"");
       const album=lunchAlbumCache.get(x.id);
       const ready=x.id&&!x.sample&&x.url&&x.url!=="#pending";
@@ -401,7 +401,7 @@
     if(!["madrid","barcelona"].includes(city))return home();
     const cityName=city==="madrid"?"Madrid":"Barcelona",es=lang==="es";
     const item=lunchItems(city).find(x=>x.id===id);
-    const title=(es?"Comida de ":"Lunch in ")+cityName+(item?" · "+lunchYearLabel(item):"");
+    const title=(es?"Comidas de ":"Lunch in ")+cityName+(item?" · "+lunchYearLabel(item):"");
     const album=lunchAlbumCache.get(id),error=lunchAlbumErrors.get(id);
     const photos=album?.photos||[];
     let content;
