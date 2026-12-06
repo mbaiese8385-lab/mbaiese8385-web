@@ -137,14 +137,14 @@ window.MBA_CONTENT = {
 
   lunches: {
     madrid: [
-      {date:"2026", title:{es:"Comida de Madrid", en:"Madrid lunch"}, url:"#pending"},
-      {date:"2025", title:{es:"Comida de Madrid", en:"Madrid lunch"}, url:"#pending"},
-      {date:"2024", title:{es:"Comida de Madrid", en:"Madrid lunch"}, url:"#pending"}
+      {date:"2026", title:{es:"Comidas de Madrid", en:"Madrid lunch"}, url:"#pending"},
+      {date:"2025", title:{es:"Comidas de Madrid", en:"Madrid lunch"}, url:"#pending"},
+      {date:"2024", title:{es:"Comidas de Madrid", en:"Madrid lunch"}, url:"#pending"}
     ],
     barcelona: [
-      {date:"2026", title:{es:"Comida de Barcelona", en:"Barcelona lunch"}, url:"#pending"},
-      {date:"2025", title:{es:"Comida de Barcelona", en:"Barcelona lunch"}, url:"#pending"},
-      {date:"2024", title:{es:"Comida de Barcelona", en:"Barcelona lunch"}, url:"#pending"}
+      {date:"2026", title:{es:"Comidas de Barcelona", en:"Barcelona lunch"}, url:"#pending"},
+      {date:"2025", title:{es:"Comidas de Barcelona", en:"Barcelona lunch"}, url:"#pending"},
+      {date:"2024", title:{es:"Comidas de Barcelona", en:"Barcelona lunch"}, url:"#pending"}
     ]
   },
 
