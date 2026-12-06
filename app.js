@@ -234,6 +234,7 @@
 
 
   function visualPhotoCarousel(item,placeholderHtml,altText){
+    item=enrichWithAlbum(item);
     let photos = Array.isArray(item?.photos) ? item.photos.filter(p=>p && p.url).slice(0,4) : [];
     if(!photos.length && item?.coverUrl){
       photos=[{url:item.coverUrl,primary:true}];
