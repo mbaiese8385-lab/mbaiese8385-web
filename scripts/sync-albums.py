@@ -1,4 +1,5 @@
 """Refresh photo URLs from published, publicly shared Google Photos albums."""
+# Syncs both Madrid and Barcelona lunches.
 import json, re, urllib.request, urllib.parse, datetime, pathlib
 ENDPOINT='https://script.google.com/macros/s/AKfycbzjr5W4VmHRPsgZSB4GfAY0LkljHl4j_lQgJ2mv-H5ZzypNu2llXxQ0gYNIDU70B150/exec'
 HEADERS={'User-Agent':'MBA83-85-album-reader/1.0'}
