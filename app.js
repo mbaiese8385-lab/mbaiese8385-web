@@ -60,13 +60,39 @@
     });
   }
   function loadPublicData(){return requestPublicData({action:"publicData"},12000);}
+  function lunchIdentity(id){
+    for(const city of ["madrid","barcelona"]){
+      const item=lunchItems(city).find(x=>String(x.id||"")===String(id||""));
+      if(item){
+        return {
+          city,
+          year:String(item.year||item.date||"").trim()
+        };
+      }
+    }
+    return null;
+  }
   function loadLunchAlbum(id){
     if(lunchAlbumCache.has(id))return Promise.resolve(lunchAlbumCache.get(id));
     if(lunchAlbumPending.has(id))return lunchAlbumPending.get(id);
     const pending=fetch("https://raw.githubusercontent.com/mbaiese8385-lab/mbaiese8385-web/main/albums.json?_="+Date.now(),{cache:"no-store"})
     .then(response=>{if(!response.ok)throw new Error("PHOTO_INDEX_PENDING");return response.json();})
     .then(index=>{
-      const album=index.albums?.[id];
+      const albums=Object.values(index.albums||{});
+      let album=index.albums?.[id];
+
+      // The public Sheet and the generated photo index may use different IDs.
+      // Fall back to the stable identity of a lunch: city + year/date.
+      if(!album){
+        const identity=lunchIdentity(id);
+        if(identity){
+          album=albums.find(candidate =>
+            String(candidate?.city||"").trim().toLowerCase()===identity.city &&
+            String(candidate?.year||candidate?.date||"").trim()===identity.year
+          );
+        }
+      }
+
       if(!Array.isArray(album?.photos)||!album.photos.length)throw new Error("PHOTO_INDEX_PENDING");
       lunchAlbumCache.set(id,album);lunchAlbumErrors.delete(id);return album;
     }).catch(()=>{const error=new Error(lang==="es"?"Estamos preparando las fotos de este álbum. Se actualizan automáticamente; vuelve a intentarlo en unos minutos.":"We are preparing this album’s photos. They update automatically; please try again in a few minutes.");lunchAlbumErrors.set(id,error.message);throw error;}).finally(()=>lunchAlbumPending.delete(id));
