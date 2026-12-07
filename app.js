@@ -133,7 +133,7 @@
           const id=String(item.id||"");
           if(!id)continue;
           const album=findAlbumForLunch(index,id)||index.albums?.[id];
-          if(Array.isArray(album?.photos)&&album.photos.length){
+          if(albumMedia(album).length){
             lunchAlbumCache.set(id,album);
           }
         }
@@ -694,7 +694,7 @@
     const track=$(".photo-lightbox-track",dialog);
     const prev=$(".photo-lightbox-prev",dialog),next=$(".photo-lightbox-next",dialog);
     const close=$(".photo-lightbox-close",dialog),count=$(".photo-lightbox-count",dialog);
-    let currentIndex=0,photos=[],opener=null,sourceCarousel=null,scrollTimer=null;
+    let currentIndex=0,photos=[],opener=null,sourceCarousel=null,sourceSlideIndex=0,scrollTimer=null;
 
     function update(index){
       currentIndex=Math.max(0,Math.min(photos.length-1,index));
@@ -727,14 +727,16 @@
       document.body.classList.remove("photo-lightbox-open");
       const sourceTrack=sourceCarousel?.querySelector(".carousel-track");
       if(sourceTrack&&sourceCarousel.isConnected){
-        sourceTrack.scrollTo({left:currentIndex*sourceTrack.clientWidth,behavior:"auto"});
-        [...sourceCarousel.querySelectorAll(".carousel-dot")].forEach((dot,i)=>dot.classList.toggle("active",i===currentIndex));
+        sourceTrack.scrollTo({left:sourceSlideIndex*sourceTrack.clientWidth,behavior:"auto"});
+        [...sourceCarousel.querySelectorAll(".carousel-dot")].forEach((dot,i)=>dot.classList.toggle("active",i===sourceSlideIndex));
       }
       track.replaceChildren();
       if(opener?.isConnected)opener.focus({preventScroll:true});
     });
     return (carousel,index,button)=>{
       sourceCarousel=carousel;opener=button;
+      const sourceSlides=[...carousel.querySelectorAll(".carousel-slide")];
+      sourceSlideIndex=Math.max(0,sourceSlides.indexOf(button.closest(".carousel-slide")));
       const photoButtons=[...carousel.querySelectorAll(".carousel-photo-open,.lunch-gallery-photo")];
       photos=photoButtons.map(photoButton=>{
         const img=photoButton.querySelector("img");
