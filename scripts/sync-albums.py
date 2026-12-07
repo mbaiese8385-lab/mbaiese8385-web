@@ -59,6 +59,18 @@ for source_path,item,url in iter_album_records(records):
         html=read(url,GOOGLE_PHOTOS_HOSTS)
         html=html.replace('\\u003d','=').replace('\\u0026','&').replace('\\/','/').replace('&amp;','&')
         urls=list(dict.fromkeys(re.findall(r'https://lh3\.googleusercontent\.com/pw/[A-Za-z0-9_-]+',html)))
+
+        # Diagnostic: shared Google Photos pages may expose playable video streams
+        # through different Google media hosts. Log only host/path candidates.
+        video_candidates=list(dict.fromkeys(re.findall(
+            r'https://(?:video-downloads\.googleusercontent\.com|[^"\\\\]+\.googlevideo\.com|lh3\.googleusercontent\.com)[^"\\\\<> ]+',
+            html
+        )))
+        playable_candidates=[u for u in video_candidates if ('video' in u.lower() or 'mime=video' in u.lower() or '=dv' in u.lower())]
+        print(f"Video candidates {item_id}: {len(playable_candidates)}")
+        for candidate in playable_candidates[:20]:
+            print("VIDEO_CANDIDATE", candidate[:500])
+
         if not urls:
             raise ValueError('No shared photographs found')
         albums[item_id]={
