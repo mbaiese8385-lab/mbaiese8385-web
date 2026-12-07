@@ -71,6 +71,15 @@ for source_path,item,url in iter_album_records(records):
         for candidate in playable_candidates[:20]:
             print("VIDEO_CANDIDATE", candidate[:500])
 
+        # Inspect only short metadata contexts to identify how shared albums mark videos.
+        lower=html.lower()
+        for marker in ('video/mp4','video','duration','isvideo','movie'):
+            positions=[m.start() for m in re.finditer(marker,lower)]
+            print(f"VIDEO_MARKER {item_id} {marker}: {len(positions)}")
+            for pos in positions[:3]:
+                snippet=html[max(0,pos-180):pos+300].replace('\\n',' ').replace('\\r',' ')
+                print("VIDEO_CONTEXT", marker, snippet[:480])
+
         if not urls:
             raise ValueError('No shared photographs found')
         albums[item_id]={
