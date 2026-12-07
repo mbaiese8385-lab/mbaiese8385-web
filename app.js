@@ -96,9 +96,15 @@
     return {
       ...item,
       coverUrl:album.coverUrl || item.coverUrl || "",
-      photos:Array.isArray(album.photos) && album.photos.length ? album.photos : (item.photos||[]),
+      photos:Array.isArray(album.photos) ? album.photos : (item.photos||[]),
+      videos:Array.isArray(album.videos) ? album.videos : (item.videos||[]),
+      media:albumMedia(album),
       albumUrl:album.albumUrl || album.url || item.albumUrl || item.photosUrl || item.url || ""
     };
+  }
+  function albumMedia(album){
+    if(Array.isArray(album?.media) && album.media.length) return album.media;
+    return (album?.photos||[]).map(photo=>({...photo,type:"photo"}));
   }
   function findAlbumForLunch(index,id){
     const albums=Object.values(index?.albums||{});
@@ -151,7 +157,7 @@
         const id=String(item.id||"");
         if(!id) continue;
         const album=findAlbumForLunch(index,id) || index.albums?.[id];
-        if(Array.isArray(album?.photos) && album.photos.length){
+        if(albumMedia(album).length){
           lunchAlbumCache.set(id,album);
           lunchAlbumErrors.delete(id);
         }
@@ -176,7 +182,7 @@
     const pending=loadAlbumIndex()
     .then(index=>{
       const album=findAlbumForLunch(index,id);
-      if(!Array.isArray(album?.photos)||!album.photos.length)throw new Error("PHOTO_INDEX_PENDING");
+      if(!albumMedia(album).length)throw new Error("PHOTO_INDEX_PENDING");
       lunchAlbumCache.set(id,album);lunchAlbumErrors.delete(id);return album;
     }).catch(()=>{const error=new Error(lang==="es"?"Estamos preparando las fotos de este álbum. Se actualizan automáticamente; vuelve a intentarlo en unos minutos.":"We are preparing this album’s photos. They update automatically; please try again in a few minutes.");lunchAlbumErrors.set(id,error.message);throw error;}).finally(()=>lunchAlbumPending.delete(id));
     lunchAlbumPending.set(id,pending);return pending;
@@ -268,33 +274,47 @@
 
   function visualPhotoCarousel(item,placeholderHtml,altText){
     item=enrichWithAlbum(item);
-    let photos = Array.isArray(item?.photos) ? item.photos.filter(p=>p && p.url).slice(0,4) : [];
-    if(!photos.length && item?.coverUrl){
-      photos=[{url:item.coverUrl,primary:true}];
+    let media = Array.isArray(item?.media) && item.media.length
+      ? item.media.filter(m=>m && (m.url||m.thumbnailUrl||m.posterUrl)).slice(0,4)
+      : (Array.isArray(item?.photos) ? item.photos.filter(p=>p && p.url).slice(0,4).map(p=>({...p,type:"photo"})) : []);
+    if(!media.length && item?.coverUrl){
+      media=[{type:"photo",url:item.coverUrl,primary:true}];
     }
-    if(!photos.length) return `<div class="media-placeholder">${placeholderHtml}</div>`;
+    if(!media.length) return `<div class="media-placeholder">${placeholderHtml}</div>`;
 
     const carouselId = `car-${String(item?.id || Math.random()).replace(/[^A-Za-z0-9_-]/g,"")}`;
-    const slides = photos.map((p,i)=>`
-      <div class="carousel-slide" data-slide="${i}">
-        <button type="button" class="carousel-photo-open" aria-haspopup="dialog" aria-label="${lang==="es"?"Ampliar foto":"Enlarge photo"} ${i+1}: ${escapeHtml(altText||"")}">
-          <img src="${escapeHtml(p.url)}" alt="${escapeHtml(altText||"")} ${i+1}" loading="lazy" draggable="false">
-        </button>
-      </div>`).join("");
+    const slides = media.map((m,i)=>{
+      if(m.type==="video"){
+        const poster=m.posterUrl||m.thumbnailUrl||"";
+        return `
+          <div class="carousel-slide carousel-video-slide" data-slide="${i}">
+            <video class="carousel-video" controls playsinline preload="metadata" poster="${escapeHtml(poster)}" aria-label="${escapeHtml((lang==="es"?"Vídeo":"Video")+" "+(i+1)+": "+(altText||""))}">
+              <source src="${escapeHtml(m.url)}" type="${escapeHtml(m.contentType||"video/mp4")}">
+            </video>
+            <span class="video-badge" aria-hidden="true">▶</span>
+          </div>`;
+      }
+      return `
+        <div class="carousel-slide" data-slide="${i}">
+          <button type="button" class="carousel-photo-open" aria-haspopup="dialog" aria-label="${lang==="es"?"Ampliar foto":"Enlarge photo"} ${i+1}: ${escapeHtml(altText||"")}">
+            <img src="${escapeHtml(m.thumbnailUrl||m.url)}" data-full-src="${escapeHtml(m.url)}" alt="${escapeHtml(altText||"")} ${i+1}" loading="lazy" draggable="false">
+          </button>
+        </div>`;
+    }).join("");
 
-    const dots = photos.length>1
+    const dots = media.length>1
       ? `<div class="carousel-dots" aria-label="${lang==="es"?"Posición de la galería":"Gallery position"}">
-          ${photos.map((_,i)=>`<button type="button" class="carousel-dot ${i===0?"active":""}" data-carousel-dot="${carouselId}" data-index="${i}" aria-label="${lang==="es"?"Foto":"Photo"} ${i+1}"></button>`).join("")}
+          ${media.map((m,i)=>`<button type="button" class="carousel-dot ${i===0?"active":""}" data-carousel-dot="${carouselId}" data-index="${i}" aria-label="${m.type==="video"?(lang==="es"?"Vídeo":"Video"):(lang==="es"?"Foto":"Photo")} ${i+1}"></button>`).join("")}
         </div>`
       : "";
 
-    const arrows = photos.length>1
-      ? `<button type="button" class="carousel-arrow prev" data-carousel-prev="${carouselId}" aria-label="${lang==="es"?"Foto anterior":"Previous photo"}">‹</button>
-         <button type="button" class="carousel-arrow next" data-carousel-next="${carouselId}" aria-label="${lang==="es"?"Foto siguiente":"Next photo"}">›</button>`
+    const arrows = media.length>1
+      ? `<button type="button" class="carousel-arrow prev" data-carousel-prev="${carouselId}" aria-label="${lang==="es"?"Anterior":"Previous"}">‹</button>
+         <button type="button" class="carousel-arrow next" data-carousel-next="${carouselId}" aria-label="${lang==="es"?"Siguiente":"Next"}">›</button>`
       : "";
 
     return `
-      <div class="photo-carousel" id="${carouselId}" data-count="${photos.length}" data-photo-title="${escapeHtml(altText||"")}">
+      <div class="photo-carousel" id="${carouselId}" data-count="${media.length}" data-photo-title="${escapeHtml(altText||"")}">
         <div class="carousel-track">${slides}</div>
         ${arrows}
         ${dots}
@@ -408,13 +428,26 @@
     const item=lunchItems(city).find(x=>x.id===id);
     const title=normalizeLunchTitle((es?"Comidas de ":"Lunch in ")+cityName+(item?" · "+lunchYearLabel(item):""));
     const album=lunchAlbumCache.get(id),error=lunchAlbumErrors.get(id);
-    const photos=album?.photos||[];
+    const media=albumMedia(album);
+    const photos=media.filter(x=>x.type!=="video");
+    const videos=media.filter(x=>x.type==="video");
     let content;
     if(!item)content=`<p>${es?"Esta comida no está disponible.":"This lunch is not available."}</p>`;
     else if(error)content=`<p role="alert">${escapeHtml(error)}</p><button class="btn btn-primary" type="button" data-album-retry="${escapeHtml(id)}">${es?"Volver a intentar":"Try again"}</button>`;
     else if(!album)content=`<p class="album-loading" role="status" data-album-load="${escapeHtml(id)}">${es?"Cargando las fotografías del álbum…":"Loading the album photographs…"}</p>`;
-    else content=`<p class="album-count">${photos.length} ${es?"fotografías · Pulsa una foto para ampliarla":"photographs · Select a photo to enlarge"}</p>
-      <div class="lunch-gallery-grid" data-photo-title="${escapeHtml(title)}">${photos.map((photo,index)=>`<div class="carousel-slide"><button class="lunch-gallery-photo" type="button" data-album-photo="${index}" aria-haspopup="dialog" aria-label="${es?"Ampliar foto":"Enlarge photo"} ${index+1}"><img src="${escapeHtml(photo.thumbnailUrl||photo.url)}" data-full-src="${escapeHtml(photo.url)}" alt="${escapeHtml(title)} · ${index+1}" loading="lazy" decoding="async"></button></div>`).join("")}</div>`;
+    else {
+      const summary=[
+        photos.length ? `${photos.length} ${es?(photos.length===1?"foto":"fotos"):(photos.length===1?"photo":"photos")}` : "",
+        videos.length ? `${videos.length} ${es?(videos.length===1?"vídeo":"vídeos"):(videos.length===1?"video":"videos")}` : ""
+      ].filter(Boolean).join(" · ");
+      content=`<p class="album-count">${summary}${photos.length ? (es?" · Pulsa una foto para ampliarla":" · Select a photo to enlarge") : ""}</p>
+        <div class="lunch-gallery-grid" data-photo-title="${escapeHtml(title)}">${media.map((entry,index)=>{
+          if(entry.type==="video"){
+            return `<div class="carousel-slide lunch-gallery-video-wrap"><video class="lunch-gallery-video" controls playsinline preload="metadata" poster="${escapeHtml(entry.posterUrl||entry.thumbnailUrl||"")}"><source src="${escapeHtml(entry.url)}" type="${escapeHtml(entry.contentType||"video/mp4")}"></video><span class="video-badge" aria-hidden="true">▶</span></div>`;
+          }
+          return `<div class="carousel-slide"><button class="lunch-gallery-photo carousel-photo-open" type="button" data-album-photo="${index}" aria-haspopup="dialog" aria-label="${es?"Ampliar foto":"Enlarge photo"} ${index+1}"><img src="${escapeHtml(entry.thumbnailUrl||entry.url)}" data-full-src="${escapeHtml(entry.url)}" alt="${escapeHtml(title)} · ${index+1}" loading="lazy" decoding="async"></button></div>`;
+        }).join("")}</div>`;
+    }
     return `<main class="lunch-album-page"><div class="album-toolbar"><div class="container"><a class="btn btn-primary" href="#${city}">${es?"Volver a ":"Back to "}${cityName}</a><span>${escapeHtml(title)}</span></div></div>
       <section class="section"><div class="container"><h1>${escapeHtml(title)}</h1>${content}
       ${album?`<div class="album-bottom"><a class="btn btn-primary" href="#${city}">${es?"Volver a ":"Back to "}${cityName}</a><a class="btn btn-secondary" href="${escapeHtml(album.url)}" target="_blank" rel="noopener">${es?"Abrir también en Google Photos":"Also open in Google Photos"}</a></div>`:""}</div></section></main>`;
@@ -702,13 +735,18 @@
     });
     return (carousel,index,button)=>{
       sourceCarousel=carousel;opener=button;
-      photos=[...carousel.querySelectorAll(".carousel-slide img")].map(img=>({url:img.dataset.fullSrc||img.src,alt:img.alt}));
+      const photoButtons=[...carousel.querySelectorAll(".carousel-photo-open,.lunch-gallery-photo")];
+      photos=photoButtons.map(photoButton=>{
+        const img=photoButton.querySelector("img");
+        return {url:img?.dataset.fullSrc||img?.src||"",alt:img?.alt||""};
+      }).filter(photo=>photo.url);
       if(!photos.length)return;
+      const photoIndex=Math.max(0,photoButtons.indexOf(button));
       $("#photoLightboxTitle").textContent=carousel.dataset.photoTitle||(lang==="es"?"Fotos":"Photos");
       track.innerHTML=photos.map(photo=>`<div class="photo-lightbox-slide"><img src="${escapeHtml(photo.url)}" alt="${escapeHtml(photo.alt)}" draggable="false"></div>`).join("");
       document.body.classList.add("photo-lightbox-open");
       dialog.showModal();
-      goTo(index,false);
+      goTo(photoIndex,false);
       close.focus({preventScroll:true});
     };
   }
@@ -726,13 +764,14 @@
       },{passive:true});
       slides.forEach((slide,i)=>{
         const button=slide.querySelector(".carousel-photo-open");
-        button.addEventListener("click",event=>{
+        if(button)button.addEventListener("click",event=>{
           if(dragged&&event.detail>0)return;
           openPhoto(carousel,i,button);
         });
       });
       const goTo=(nextIndex,smooth=true)=>{
         index=Math.max(0,Math.min(slides.length-1,nextIndex));
+        slides.forEach((slide,i)=>{if(i!==index)slide.querySelectorAll("video").forEach(video=>video.pause())});
         track.scrollTo({left:index*track.clientWidth,behavior:smooth?"smooth":"auto"});
         dots.forEach((dot,i)=>dot.classList.toggle("active",i===index));
       };
