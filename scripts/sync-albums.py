@@ -73,36 +73,55 @@ for source_path,item,url in iter_album_records(records):
         html=html.replace('\\u003d','=').replace('\\u0026','&').replace('\\/','/').replace('&amp;','&')
         urls=list(dict.fromkeys(re.findall(r'https://lh3\.googleusercontent\.com/pw/[A-Za-z0-9_-]+',html)))
 
-        # Diagnostic: shared Google Photos pages may expose playable video streams
-        # through different Google media hosts. Log only host/path candidates.
-        video_candidates=list(dict.fromkeys(re.findall(
-            r'https://(?:video-downloads\.googleusercontent\.com|[^"\\\\]+\.googlevideo\.com|lh3\.googleusercontent\.com)[^"\\\\<> ]+',
-            html
-        )))
-        playable_candidates=[u for u in video_candidates if ('video' in u.lower() or 'mime=video' in u.lower() or '=dv' in u.lower())]
-        print(f"Video candidates {item_id}: {len(playable_candidates)}")
-        for candidate in playable_candidates[:20]:
-            print("VIDEO_CANDIDATE", candidate[:500])
 
-        video_probe_results=[]
+        video_meta={}
         for base in urls:
             meta=probe_video(base)
             if meta:
-                video_probe_results.append((base,meta))
-        print(f"VIDEO_PROBE {item_id}: {len(video_probe_results)} of {len(urls)}")
-        for base,meta in video_probe_results[:20]:
-            print("VIDEO_FOUND", base, meta['contentType'], meta['disposition'][:180])
+                video_meta[base]=meta
 
         if not urls:
-            raise ValueError('No shared photographs found')
+            raise ValueError('No shared media found')
+
+        media=[]
+        photos=[]
+        videos=[]
+        for base in urls:
+            if base in video_meta:
+                disposition=video_meta[base].get('disposition','')
+                filename_match=re.search(r'filename="?([^";]+)',disposition,re.I)
+                entry={
+                    'type':'video',
+                    'url':base+'=dv',
+                    'posterUrl':base+'=w1200-h800',
+                    'thumbnailUrl':base+'=w700-h500',
+                    'contentType':'video/mp4'
+                }
+                if filename_match:
+                    entry['filename']=filename_match.group(1)
+                media.append(entry)
+                videos.append(entry)
+            else:
+                entry={
+                    'type':'photo',
+                    'url':base+'=w1800-h1400',
+                    'thumbnailUrl':base+'=w700-h500'
+                }
+                media.append(entry)
+                photos.append(entry)
+
+        first=media[0]
+        cover=first.get('posterUrl') or first.get('thumbnailUrl') or first.get('url')
         albums[item_id]={
             **item,
             'albumSource':source_path,
             'albumUrl':url,
-            'coverUrl':urls[0]+'=w1200-h800',
-            'photos':[{'url':u+'=w1800-h1400','thumbnailUrl':u+'=w700-h500'} for u in urls]
+            'coverUrl':cover,
+            'media':media,
+            'photos':photos,
+            'videos':videos
         }
-        print(f"Loaded {item_id} ({source_path}): {len(urls)} photos")
+        print(f"Loaded {item_id} ({source_path}): {len(photos)} photos, {len(videos)} videos")
     except Exception as error:
         old=previous.get('albums',{}).get(item_id)
         old_url=(old or {}).get('albumUrl') or google_photos_url(old or {})
