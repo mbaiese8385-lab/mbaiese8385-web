@@ -16,6 +16,19 @@ def read(url, hosts=None):
             raise ValueError('Response too large')
         return data.decode('utf-8')
 
+def probe_video(base_url):
+    """Return basic headers if =dv resolves to a video; otherwise None."""
+    try:
+        req=urllib.request.Request(base_url+'=dv',headers=HEADERS,method='HEAD')
+        with urllib.request.urlopen(req,timeout=12) as response:
+            content_type=(response.headers.get('Content-Type') or '').lower()
+            disposition=response.headers.get('Content-Disposition') or ''
+            if content_type.startswith('video/'):
+                return {'contentType':content_type,'disposition':disposition,'url':response.geturl()}
+    except Exception:
+        return None
+    return None
+
 def google_photos_url(item):
     if not isinstance(item,dict):
         return ''
@@ -71,14 +84,14 @@ for source_path,item,url in iter_album_records(records):
         for candidate in playable_candidates[:20]:
             print("VIDEO_CANDIDATE", candidate[:500])
 
-        # Inspect only short metadata contexts to identify how shared albums mark videos.
-        lower=html.lower()
-        for marker in ('video/mp4','video','duration','isvideo','movie'):
-            positions=[m.start() for m in re.finditer(marker,lower)]
-            print(f"VIDEO_MARKER {item_id} {marker}: {len(positions)}")
-            for pos in positions[:3]:
-                snippet=html[max(0,pos-180):pos+300].replace('\\n',' ').replace('\\r',' ')
-                print("VIDEO_CONTEXT", marker, snippet[:480])
+        video_probe_results=[]
+        for base in urls:
+            meta=probe_video(base)
+            if meta:
+                video_probe_results.append((base,meta))
+        print(f"VIDEO_PROBE {item_id}: {len(video_probe_results)} of {len(urls)}")
+        for base,meta in video_probe_results[:20]:
+            print("VIDEO_FOUND", base, meta['contentType'], meta['disposition'][:180])
 
         if not urls:
             raise ValueError('No shared photographs found')
