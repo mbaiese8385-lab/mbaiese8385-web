@@ -488,7 +488,7 @@
             ${x.sample ? `<span class="badge">${t("sample")}</span>` : ``}
             <h3>${escapeHtml(title)}</h3>
             <div class="event-meta">
-              ${x.date ? `<span>${escapeHtml(x.date)}</span>` : ``}
+              ${(x.period||x.date) ? `<span>${escapeHtml(x.period||x.date)}</span>` : ``}
               ${x.place ? `<span>${escapeHtml(x.place)}</span>` : ``}
             </div>
             ${href==="#pending"
