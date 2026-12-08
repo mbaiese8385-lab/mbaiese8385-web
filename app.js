@@ -7,7 +7,7 @@
   let currentMemoriamItems = [];
   let carouselCleanups = [];
   const ADMIN_DEVICE_KEY = "mba83-admin-device";
-  const ADMIN_URL = "https://docs.google.com/spreadsheets/d/11tNz5exGYpiwVmcJuMCGclZHqrlamjI5hxnUK2N804w/edit";
+  const ADMIN_URL = "https://docs.google.com/spreadsheets/d/11tNz5exGYpiwVmcJuMCGclZHqrlamjI5hxnUK2N804w/edit?authuser=mba.iese.83.85%40gmail.com";
 
   function activateAdminDeviceFromUrl(){
     const url = new URL(window.location.href);
