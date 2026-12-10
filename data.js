@@ -14,8 +14,8 @@ window.MBA_CONTENT = {
       ["home", "Inicio"],
       ["madrid2023", "40 Aniv. Madrid 2023"],
       ["anniversary2025", "40 Aniv. 2025"],
-      ["madrid", "Madrid"],
-      ["barcelona", "Barcelona"],
+      ["madrid", "Comidas Madrid"],
+      ["barcelona", "Comidas Barcelona"],
       ["moments", "Otros momentos"],
       ["memoriam", "In Memoriam"],
       ["next", "Próximamente"]
@@ -24,8 +24,8 @@ window.MBA_CONTENT = {
       ["home", "Home"],
       ["madrid2023", "40th Madrid 2023"],
       ["anniversary2025", "40th 2025"],
-      ["madrid", "Madrid"],
-      ["barcelona", "Barcelona"],
+      ["madrid", "Madrid lunches"],
+      ["barcelona", "Barcelona lunches"],
       ["moments", "Other moments"],
       ["memoriam", "In Memoriam"],
       ["next", "Next"]

@@ -240,9 +240,12 @@
   const homeCards = () => [
     ["madrid2023","2023", lang==="es"?"40 Aniv. Madrid 2023":"40th Anniversary Madrid 2023", lang==="es"?"Recuerdos del encuentro de Madrid.":"Memories from the Madrid gathering."],
     ["anniversary2025","2025", lang==="es"?"40 Aniv. 2025":"40th Anniversary 2025", lang==="es"?"Fotos, vídeos y documentos.":"Photos, videos and documents."],
-    ["madrid", "Madrid", lang==="es"?"Comidas de Madrid":"Madrid lunches", lang==="es"?"Los encuentros de todos los años.":"Gatherings from every year."],
-    ["barcelona", "Barcelona", lang==="es"?"Comidas de Barcelona":"Barcelona lunches", lang==="es"?"Los encuentros de todos los años.":"Gatherings from every year."],
-    ["moments",lang==="es"?"83–hoy":"83–today", t("moments"), lang==="es"?"Encuentros y recuerdos fuera de las celebraciones generales.":"Gatherings and memories outside the main class celebrations."],
+    ["madrid", lang==="es"?"Comidas Madrid":"Madrid lunches", lang==="es"?"Comidas Madrid":"Madrid lunches", lang==="es"?"Los encuentros de todos los años.":"Gatherings from every year."],
+    ["barcelona", lang==="es"?"Comidas Barcelona":"Barcelona lunches", lang==="es"?"Comidas Barcelona":"Barcelona lunches", lang==="es"?"Los encuentros de todos los años.":"Gatherings from every year."],
+    ...momentItems().map(item=>{
+      const title=momentTitle(item);
+      return ["moment-"+item.id,title,title,lang==="es"?"Fotos y recuerdos de este evento.":"Photos and memories from this event."];
+    }),
     ["memoriam","In Memoriam","In Memoriam", lang==="es"?"Un espacio para recordar a los compañeros que ya no están con nosotros.":"A space to remember classmates who are no longer with us."],
     ["next","2028 · 2030", lang==="es"?"Próximamente":"Next", lang==="es"?"Las próximas grandes celebraciones.":"The next major reunions."]
   ];
@@ -250,8 +253,8 @@
   function home(){
     const cards = homeCards().map(([route,year,title,desc]) => `
       <a class="card" href="#${route}">
-        <div class="card-media red"><div class="card-year">${year}</div></div>
-        <div class="card-body"><h3>${title}</h3><p>${desc}</p><div class="card-cta">${t("explore")} →</div></div>
+        <div class="card-media red"><div class="card-year">${escapeHtml(year)}</div></div>
+        <div class="card-body"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(desc)}</p><div class="card-cta">${t("explore")} →</div></div>
       </a>`).join("");
     return `
       <main>
@@ -344,6 +347,7 @@
   function photoAlbumRoute(origin,url){return "photos/"+origin+"/"+encodeURIComponent(url);}
   function routeSection(route){
     if(route==="history")return "home";
+    if(route.startsWith("moment-"))return "moments";
     return route.startsWith("album/")||route.startsWith("photos/")?route.split("/")[1]:route;
   }
   function historicalEventItems(key){
@@ -355,7 +359,8 @@
   function photoItemsForOrigin(origin){
     if(origin==="madrid"||origin==="barcelona")return lunchItems(origin);
     if(origin==="madrid2023"||origin==="anniversary2025")return historicalEventItems(origin);
-    if(origin==="moments")return remoteData?.moments||C.otherMoments||[];
+    if(origin.startsWith("moment-"))return momentItems().filter(item=>"moment-"+item.id===origin);
+    if(origin==="moments")return momentItems();
     return [];
   }
   function containsPhotoAlbum(node,url){
@@ -380,12 +385,13 @@
   function photoGallery(route){
     const parts=route.split("/"),origin=parts[1],es=lang==="es";
     const allowed=["home","madrid2023","anniversary2025","madrid","barcelona","moments","memoriam","next","future-madrid2028","future-barcelona2030"];
-    const back=allowed.includes(origin)?origin:"home";
+    const moment=momentItems().find(item=>"moment-"+item.id===origin);
+    const back=allowed.includes(origin)||moment?origin:"home";
     let url="";try{url=decodeURIComponent(parts.slice(2).join("/"))}catch(e){}
     const item=photoItemsForOrigin(back).find(item=>containsPhotoAlbum(item,url));
     const album=isGooglePhotosUrl(url)?publishedPhotoAlbum(url):null;
     const title=(es?item?.name:item?.nameEn||item?.name)||item?.title?.[lang]||item?.title?.es||(typeof item?.title==="string"?item.title:"")||(es?album?.name:album?.nameEn||album?.name)||album?.title?.[lang]||t("gallery");
-    const parent=(C.nav[lang]||[]).find(([key])=>key===back)?.[1]||(es?"Inicio":"Home");
+    const parent=(moment?momentTitle(moment):"")||(C.nav[lang]||[]).find(([key])=>key===back)?.[1]||(es?"Inicio":"Home");
     const backLabel=(es?"Volver a ":"Back to ")+parent;
     const backLink=`<a class="btn btn-primary" href="#${escapeHtml(back)}">${escapeHtml(backLabel)}</a>`;
     let content;
@@ -480,7 +486,7 @@
   }
   function normalizeLunchTitle(value){
     const text=String(value||"");
-    if(lang==="es") return text.replace(/^Comida de\s+/,"Comidas de ");
+    if(lang==="es") return text.replace(/^Comidas? de\s+/,"Comidas ");
     return text.replace(/\blunch\b/i,"lunches");
   }
   function lunchYearLabel(item){
@@ -506,7 +512,7 @@
           ${ready?`<a class="card-cta" href="#${escapeHtml(route)}">${lang==="es"?"Ver fotos":"View photos"}</a>`:`<div class="card-cta">${t("photos")} · ${t("pending")}</div>`}
         </div></article>`;
     }).join("")||`<p>${lang==="es"?"Todavía no hay comidas publicadas.":"No lunches have been published yet."}</p>`;
-    return `<main><section class="page-hero"><div class="container"><div class="eyebrow">${t("lunchArchive")}</div><h1>${cityName}</h1><p>${note}</p></div></section>
+    return `<main><section class="page-hero"><div class="container"><div class="eyebrow">${t("lunchArchive")}</div><h1>${lang==="es"?"Comidas "+cityName:cityName+" lunches"}</h1><p>${note}</p></div></section>
       <section class="section"><div class="container"><div class="note-box">${note}</div><div class="lunch-grid">${cards}</div></div></section></main>`;
   }
   function lunchGallery(route){
@@ -556,33 +562,37 @@
     $$("[data-album-photo]").forEach(button=>button.addEventListener("click",()=>openPhoto(button.closest(".lunch-gallery-grid"),Number(button.dataset.albumPhoto),button)));
   }
 
-  function moments(){
-    let items = null;
-    if(remoteData && Array.isArray(remoteData.moments)){
-      items = remoteData.moments;
-    } else {
-      items = (C.otherMoments || []).map(x => ({...x, sample:true}));
-    }
-
+  function momentItems(){
+    return remoteData && Array.isArray(remoteData.moments)
+      ? remoteData.moments : (C.otherMoments||[]).map(item=>({...item,sample:true}));
+  }
+  function momentTitle(item){
+    return item?.title?.[lang]||item?.title?.es||(typeof item?.title==="string"?item.title:"");
+  }
+  function moments(id){
+    const items=momentItems().filter(item=>!id||item.id===id);
+    const origin=id?"moment-"+id:"moments";
     const cards = items && items.length ? items.map(rawItem => {
       const x = enrichWithAlbum(rawItem);
       const title = x.title?.[lang] || x.title || "";
       const href = x.photosUrl && x.photosUrl !== "#pending" ? x.photosUrl : "#pending";
       return `
         <article class="moment-card">
-          <div class="moment-cover">
-            ${visualPhotoCarousel(x,`<div class="moment-placeholder">MBA<br>83-85</div>`,title)}
-          </div>
-          <div class="moment-body">
+          <header class="moment-body">
             ${x.sample ? `<span class="badge">${t("sample")}</span>` : ``}
             <h3>${escapeHtml(title)}</h3>
             <div class="event-meta">
               ${(x.period||x.date) ? `<span>${escapeHtml(x.period||x.date)}</span>` : ``}
               ${x.place ? `<span>${escapeHtml(x.place)}</span>` : ``}
             </div>
+          </header>
+          <div class="moment-cover">
+            ${visualPhotoCarousel(x,`<div class="moment-placeholder">MBA<br>83-85</div>`,title)}
+          </div>
+          <div class="moment-body">
             ${href==="#pending"
               ? `<span class="event-link disabled">${t("viewAlbum")} · ${t("pending")}</span>`
-              : `<a class="event-link" href="${escapeHtml(isGooglePhotosUrl(href)?"#"+photoAlbumRoute("moments",href):href)}"${isGooglePhotosUrl(href)?"":' target="_blank" rel="noopener"'}>${t("viewAlbum")} →</a>`}
+              : `<a class="event-link" href="${escapeHtml(isGooglePhotosUrl(href)?"#"+photoAlbumRoute(origin,href):href)}"${isGooglePhotosUrl(href)?"":' target="_blank" rel="noopener"'}>${t("viewAlbum")} →</a>`}
           </div>
         </article>`;
     }).join("") : `<p>${lang==="es"?"Todavía no hay otros momentos publicados.":"No other moments have been published yet."}</p>`;
@@ -591,8 +601,8 @@
       <main>
         <section class="page-hero"><div class="container">
           <div class="eyebrow">MBA 83-85</div>
-          <h1>${t("moments")}</h1>
-          <p>${t("momentsLead")}</p>
+          <h1>${escapeHtml(id?momentTitle(items[0]):t("moments"))}</h1>
+          ${id?'<a class="btn btn-secondary" href="#history">'+(lang==="es"?"Volver a los recuerdos":"Back to memories")+'</a>':`<p>${t("momentsLead")}</p>`}
         </div></section>
         <section class="section"><div class="container">
           <div class="moments-grid">${cards}</div>
@@ -734,6 +744,7 @@
     if(route==="anniversary2025") return historical("anniversary2025");
     if(route==="madrid") return lunches("madrid");
     if(route==="barcelona") return lunches("barcelona");
+    if(route.startsWith("moment-")) return moments(route.slice(7));
     if(route==="moments") return moments();
     if(route==="memoriam") return memoriam();
     if(route==="next") return next();
