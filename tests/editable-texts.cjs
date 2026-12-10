@@ -1,0 +1,16 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const context={window:{addEventListener(){},location:{href:'https://mbaiese8385-lab.github.io/mbaiese8385-web/'}},navigator:{userAgent:'test'},localStorage:{getItem:()=>null},document:{querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){}},location:{hash:'#home'},Map,URL,URLSearchParams,setTimeout,clearTimeout,setInterval(){},console};
+vm.createContext(context);vm.runInContext(fs.readFileSync('data.js','utf8'),context);vm.runInContext(fs.readFileSync('text-defaults.js','utf8'),context);
+const source=fs.readFileSync('app.js','utf8').replace(/\}\)\(\);\s*$/,'window.testAPI={home,header,historical,lunches,moments,homeCards,siteText,setData:d=>remoteData=d,setLang:l=>lang=l};})();');
+vm.runInContext(source,context);const api=context.window.testAPI;
+const data={events:[],moments:[{id:'MOM1',title:{es:'Original',en:'Original English'}}],lunches:{madrid:[],barcelona:[]},siteTexts:{madrid2023:{title:{es:'Nuestro Madrid',en:'Our Madrid'},cardComment:{es:'',en:'New comment'},pageComment:{es:'Primera línea\nSegunda <línea>',en:''},sectionComment:{es:'',en:''}},'moment-MOM1':{title:{es:'Verano & amigos',en:'Summer & friends'},cardComment:{es:'Nuevo comentario',en:''},pageComment:{es:'Comentario interior',en:''}}}};
+api.setData(data);
+assert.match(api.header(),/Nuestro Madrid/);assert.match(api.historical('madrid2023'),/<h1>Nuestro Madrid<\/h1>/);
+assert.match(api.historical('madrid2023'),/Primera línea<br>Segunda &lt;línea&gt;/);assert.doesNotMatch(api.historical('madrid2023'),/Cada celebración contiene/);
+const card=api.homeCards().find(x=>x[0]==='madrid2023');assert.equal(card[3],'');
+assert.match(api.home(),/Verano &amp; amigos/);assert.match(api.home(),/Nuevo comentario/);
+assert.match(api.moments('MOM1'),/Comentario interior/);assert.doesNotMatch(api.moments('MOM1'),/>Original</);
+assert.match(api.lunches('madrid'),/Comidas Madrid/);assert.equal((api.lunches('madrid').match(/Las comidas de Madrid se seguirán/g)||[]).length,1);
+api.setLang('en');assert.match(api.historical('madrid2023'),/Our Madrid/);assert.doesNotMatch(api.historical('madrid2023'),/first major gathering/);assert.match(api.moments('MOM1'),/Summer &amp; friends/);
+api.setData({events:[],moments:[]});api.setLang('es');assert.match(api.historical('madrid2023'),/Primer gran encuentro/);
+console.log('PASS: editable titles in navigation, cards and pages; independent album titles; bilingual comments, empty comments, line breaks, escaping and default compatibility.');

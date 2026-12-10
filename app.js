@@ -32,6 +32,12 @@
     })[ch]);
   }
 
+  function siteText(key,field,fallback=""){
+    const value=remoteData?.siteTexts?.[key]?.[field]?.[lang];
+    return typeof value==="string" ? value : fallback;
+  }
+  function commentHtml(value){return value ? `<p>${escapeHtml(value).replace(/\n/g,"<br>")}</p>` : "";}
+
   const lunchAlbumCache = new Map();
   const lunchAlbumPending = new Map();
   const lunchAlbumErrors = new Map();
@@ -202,7 +208,7 @@
 
   function header(){
     const nav = C.nav[lang].map(([route,label]) =>
-      `<a class="nav-link" data-route="${route}" href="#${route}">${label}</a>`
+      `<a class="nav-link" data-route="${route}" href="#${route}">${escapeHtml(siteText(route,"title",label))}</a>`
     ).join("");
     return `
       <header class="site-header">
@@ -220,7 +226,7 @@
         </div>
         <div id="mobilePanel" class="mobile-panel">
           <div class="container">
-            ${C.nav[lang].map(([r,l])=>`<a href="#${r}">${l}</a>`).join("")}
+            ${C.nav[lang].map(([r,l])=>`<a href="#${r}">${escapeHtml(siteText(r,"title",l))}</a>`).join("")}
             ${isAdminDevice() ? `<a class="admin-edit-link" href="${ADMIN_URL}" target="_blank" rel="noopener">${lang==="es"?"Editar web":"Edit website"}</a>` : ""}
           </div>
         </div>
@@ -248,13 +254,13 @@
     }),
     ["memoriam","In Memoriam","In Memoriam", lang==="es"?"Un espacio para recordar a los compañeros que ya no están con nosotros.":"A space to remember classmates who are no longer with us."],
     ["next","2028 · 2030", lang==="es"?"Próximamente":"Next", lang==="es"?"Las próximas grandes celebraciones.":"The next major reunions."]
-  ];
+  ].map(([route,year,title,desc])=>[route,year,siteText(route,"title",title),siteText(route,"cardComment",desc)]);
 
   function home(){
     const cards = homeCards().map(([route,year,title,desc]) => `
       <a class="card" href="#${route}">
         <div class="card-media red"><div class="card-year">${escapeHtml(year)}</div></div>
-        <div class="card-body"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(desc)}</p><div class="card-cta">${t("explore")} →</div></div>
+        <div class="card-body"><h3>${escapeHtml(title)}</h3>${commentHtml(desc)}<div class="card-cta">${t("explore")} →</div></div>
       </a>`).join("");
     return `
       <main>
@@ -390,8 +396,8 @@
     let url="";try{url=decodeURIComponent(parts.slice(2).join("/"))}catch(e){}
     const item=photoItemsForOrigin(back).find(item=>containsPhotoAlbum(item,url));
     const album=isGooglePhotosUrl(url)?publishedPhotoAlbum(url):null;
-    const title=(es?item?.name:item?.nameEn||item?.name)||item?.title?.[lang]||item?.title?.es||(typeof item?.title==="string"?item.title:"")||(es?album?.name:album?.nameEn||album?.name)||album?.title?.[lang]||t("gallery");
-    const parent=(moment?momentTitle(moment):"")||(C.nav[lang]||[]).find(([key])=>key===back)?.[1]||(es?"Inicio":"Home");
+    const title=(moment?momentTitle(moment):"")||(es?item?.name:item?.nameEn||item?.name)||item?.title?.[lang]||item?.title?.es||(typeof item?.title==="string"?item.title:"")||(es?album?.name:album?.nameEn||album?.name)||album?.title?.[lang]||t("gallery");
+    const parent=siteText(back,"title",(moment?momentTitle(moment):"")||(C.nav[lang]||[]).find(([key])=>key===back)?.[1]||(es?"Inicio":"Home"));
     const backLabel=(es?"Volver a ":"Back to ")+parent;
     const backLink=`<a class="btn btn-primary" href="#${escapeHtml(back)}">${escapeHtml(backLabel)}</a>`;
     let content;
@@ -467,14 +473,14 @@
       <main>
         <section class="page-hero"><div class="container">
           <div class="eyebrow">${item.year} · MBA 83-85</div>
-          <h1>${item.title[lang]}</h1><p>${item.subtitle[lang]}</p>
+          <h1>${escapeHtml(siteText(key,"title",item.title[lang]))}</h1>${commentHtml(siteText(key,"pageComment",item.subtitle[lang]))}
         </div></section>
         <section class="section"><div class="container">
           <div class="section-head">
             <h2>${t("events")}</h2>
-            <p>${lang==="es"
+            ${commentHtml(siteText(key,"sectionComment",lang==="es"
               ?"Cada celebración contiene varios eventos. Cada evento puede tener sus propias fotos, documentos y vídeos."
-              :"Each celebration contains several events. Each event can have its own photos, documents and videos."}</p>
+              :"Each celebration contains several events. Each event can have its own photos, documents and videos."))}
           </div>
           <div class="event-grid">${eventCards}</div>
         </div></section>
@@ -497,7 +503,7 @@
   function lunchAlbumRoute(city,id){return "album/"+city+"/"+encodeURIComponent(id);}
   function lunches(city){
     const cityName=city==="madrid"?"Madrid":"Barcelona";
-    const note=city==="madrid"?t("lunchNoteMadrid"):t("lunchNoteBarcelona");
+    const note=siteText(city,"pageComment",city==="madrid"?t("lunchNoteMadrid"):t("lunchNoteBarcelona"));
     const cards=lunchItems(city).map(x=>{
       const year=lunchYearLabel(x),label=normalizeLunchTitle(x.title?.[lang]||x.title?.es||(lang==="es"?"Comidas de ":"Lunch in ")+cityName);
       const route=lunchAlbumRoute(city,x.id||"");
@@ -512,8 +518,8 @@
           ${ready?`<a class="card-cta" href="#${escapeHtml(route)}">${lang==="es"?"Ver fotos":"View photos"}</a>`:`<div class="card-cta">${t("photos")} · ${t("pending")}</div>`}
         </div></article>`;
     }).join("")||`<p>${lang==="es"?"Todavía no hay comidas publicadas.":"No lunches have been published yet."}</p>`;
-    return `<main><section class="page-hero"><div class="container"><div class="eyebrow">${t("lunchArchive")}</div><h1>${lang==="es"?"Comidas "+cityName:cityName+" lunches"}</h1><p>${note}</p></div></section>
-      <section class="section"><div class="container"><div class="note-box">${note}</div><div class="lunch-grid">${cards}</div></div></section></main>`;
+    return `<main><section class="page-hero"><div class="container"><div class="eyebrow">${t("lunchArchive")}</div><h1>${escapeHtml(siteText(city,"title",lang==="es"?"Comidas "+cityName:cityName+" lunches"))}</h1>${commentHtml(note)}</div></section>
+      <section class="section"><div class="container"><div class="lunch-grid">${cards}</div></div></section></main>`;
   }
   function lunchGallery(route){
     const parts=route.split("/"),city=parts[1];
@@ -567,14 +573,14 @@
       ? remoteData.moments : (C.otherMoments||[]).map(item=>({...item,sample:true}));
   }
   function momentTitle(item){
-    return item?.title?.[lang]||item?.title?.es||(typeof item?.title==="string"?item.title:"");
+    return siteText("moment-"+item?.id,"title",item?.title?.[lang]||item?.title?.es||(typeof item?.title==="string"?item.title:""));
   }
   function moments(id){
     const items=momentItems().filter(item=>!id||item.id===id);
     const origin=id?"moment-"+id:"moments";
     const cards = items && items.length ? items.map(rawItem => {
       const x = enrichWithAlbum(rawItem);
-      const title = x.title?.[lang] || x.title || "";
+      const title = momentTitle(x);
       const href = x.photosUrl && x.photosUrl !== "#pending" ? x.photosUrl : "#pending";
       return `
         <article class="moment-card">
@@ -601,8 +607,9 @@
       <main>
         <section class="page-hero"><div class="container">
           <div class="eyebrow">MBA 83-85</div>
-          <h1>${escapeHtml(id?momentTitle(items[0]):t("moments"))}</h1>
-          ${id?'<a class="btn btn-secondary" href="#history">'+(lang==="es"?"Volver a los recuerdos":"Back to memories")+'</a>':`<p>${t("momentsLead")}</p>`}
+          <h1>${escapeHtml(id?momentTitle(items[0]):siteText("moments","title",t("moments")))}</h1>
+          ${commentHtml(siteText(origin,"pageComment",id?"":t("momentsLead")))}
+          ${id?'<a class="btn btn-secondary" href="#history">'+(lang==="es"?"Volver a los recuerdos":"Back to memories")+'</a>':""}
         </div></section>
         <section class="section"><div class="container">
           <div class="moments-grid">${cards}</div>
@@ -685,7 +692,7 @@
     return `
       <main>
         <section class="page-hero"><div class="container">
-          <div class="eyebrow">MBA 83-85</div><h1>In Memoriam</h1><p>${t("memoriamLead")}</p>
+          <div class="eyebrow">MBA 83-85</div><h1>${escapeHtml(siteText("memoriam","title","In Memoriam"))}</h1>${commentHtml(siteText("memoriam","pageComment",t("memoriamLead")))}
         </div></section>
         <section class="section soft"><div class="container"><div class="memoriam-grid">${cards}</div></div></section>
       </main>`;
@@ -709,7 +716,7 @@
     return `
       <main>
         <section class="page-hero"><div class="container">
-          <div class="eyebrow">NEXT</div><h1>${lang==="es"?"Próximamente":"Next"}</h1><p>${t("nextLead")}</p>
+          <div class="eyebrow">NEXT</div><h1>${escapeHtml(siteText("next","title",lang==="es"?"Próximamente":"Next"))}</h1>${commentHtml(siteText("next","pageComment",t("nextLead")))}
         </div></section>
         <section class="section"><div class="container"><div class="future-grid">
           ${futureCard("madrid2028")}${futureCard("barcelona2030")}
