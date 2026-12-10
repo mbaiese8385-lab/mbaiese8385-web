@@ -431,10 +431,7 @@
       const title = (lang==="en" ? ev.nameEn || ev.name : ev.name) || t("event");
       return `
       <article class="event-card">
-        <div class="event-cover">
-          ${visualPhotoCarousel(ev,`<div class="event-placeholder">${item.year}</div>`,title)}
-        </div>
-        <div class="event-body">
+        <header class="event-body">
           ${ev.sample ? `<span class="badge">${t("sample")}</span>` : ``}
           <h3>${escapeHtml(title)}</h3>
           <div class="event-meta">
@@ -442,6 +439,11 @@
             ${ev.time ? `<span>${escapeHtml(ev.time)}</span>` : ``}
             ${ev.place ? `<span>${escapeHtml(ev.place)}</span>` : ``}
           </div>
+        </header>
+        <div class="event-cover">
+          ${visualPhotoCarousel(ev,`<div class="event-placeholder">${item.year}</div>`,title)}
+        </div>
+        <div class="event-body">
           <div class="event-links">
             ${linkButton(ev.photosUrl,t("eventPhotos"))}
             ${multiLinks(rawEvent.documents,t("eventDocs"))}

@@ -10,6 +10,8 @@ const media=Array.from({length:7},(_,i)=>({type:i===1?'video':'photo',url:'https
 api.setData({events:[event]});api.setIndex({albums:{EVT1:{photosUrl:url,coverUrl:media[0].url,photos:media.filter(x=>x.type==='photo'),media}}});
 const card=api.historical('anniversary2025');
 assert.equal((card.match(/data-slide=/g)||[]).length,4);
+assert(card.indexOf('<h3>Evento</h3>')<card.indexOf('class="event-cover"'));
+assert(card.indexOf('class="event-cover"')<card.indexOf('class="event-links"'));
 for(const photo of photos)assert(card.includes(photo.url));
 assert(!card.includes('googleusercontent.com/album-'));assert(!card.includes('googleusercontent.com/thumb-'));
 assert.equal(api.enrichWithAlbum(api.enrichWithAlbum(event)).coverUrl,photos[0].url);
