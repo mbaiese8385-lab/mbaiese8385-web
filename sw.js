@@ -1,14 +1,14 @@
 const APP_PATH = "/mbaiese8385-web/";
 const BASE = new URL(APP_PATH, self.location.origin);
 const CACHE_PREFIX = `mba83-85-fam:${BASE.pathname}:`;
-const CACHE = `${CACHE_PREFIX}v26-mba-admin-account`;
+const CACHE = `${CACHE_PREFIX}v27-internal-photo-galleries`;
 
 const SHELL = [
   "",
   "index.html",
-  "styles.css?v=26",
+  "styles.css?v=27",
   "data.js",
-  "app.js?v=26",
+  "app.js?v=27",
   "manifest.webmanifest",
   "assets/mba83-85-fam-logo.png",
   "assets/mba83-85-fam-logo-square.jpg",
@@ -94,4 +94,5 @@ self.addEventListener("fetch", event => {
     }
   })());
 });
+
 

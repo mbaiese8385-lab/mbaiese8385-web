@@ -1,5 +1,6 @@
 """Refresh photo URLs from every published, publicly shared Google Photos album."""
-import json, re, urllib.request, urllib.parse, datetime, pathlib
+import json, re, urllib.request, urllib.parse, datetime, pathlib, hashlib
+from concurrent.futures import ThreadPoolExecutor
 
 ENDPOINT='https://script.google.com/macros/s/AKfycbzjr5W4VmHRPsgZSB4GfAY0LkljHl4j_lQgJ2mv-H5ZzypNu2llXxQ0gYNIDU70B150/exec'
 HEADERS={'User-Agent':'MBA83-85-album-reader/1.0'}
@@ -34,17 +35,36 @@ def google_photos_url(item):
         return ''
     for field in ALBUM_FIELDS:
         value=item.get(field,'')
-        if isinstance(value,str) and urllib.parse.urlparse(value).hostname in GOOGLE_PHOTOS_HOSTS:
-            return value
+        if isinstance(value,str):
+            parsed=urllib.parse.urlparse(value)
+            if parsed.scheme=='https' and parsed.hostname in GOOGLE_PHOTOS_HOSTS and (parsed.hostname!='goo.gl' or parsed.path.startswith('/photos/')):
+                return value
     return ''
 
+def google_photos_links(node):
+    if isinstance(node,str):
+        if google_photos_url({'url':node}):
+            yield node
+    elif isinstance(node,dict):
+        for value in node.values():
+            yield from google_photos_links(value)
+    elif isinstance(node,list):
+        for value in node:
+            yield from google_photos_links(value)
+
 def iter_album_records(node, path='root'):
-    """Yield every object in publicData that has an ID and a Google Photos album URL."""
+    """Index all Google Photos links belonging to a published record, including extra links."""
     if isinstance(node,dict):
         item_id=node.get('id')
-        url=google_photos_url(node)
-        if item_id and url:
-            yield path,node,url
+        primary=google_photos_url(node)
+        if item_id:
+            for url in dict.fromkeys(google_photos_links(node)):
+                if url==primary:
+                    yield path,node,url
+                else:
+                    extra={**node,'id':'ALB-'+hashlib.sha256(url.encode()).hexdigest()[:16],
+                           'photosUrl':url,'albumUrl':url}
+                    yield path,extra,url
         for key,value in node.items():
             yield from iter_album_records(value,f'{path}.{key}')
     elif isinstance(node,list):
@@ -61,6 +81,14 @@ records=json.loads(read(ENDPOINT+'?action=publicData'))
 if records.get('ok') is not True:
     raise RuntimeError('Published content unavailable; previous cache preserved')
 
+# Reuse known media types; only new assets need a video probe.
+known_media={}
+for old_album in previous.get('albums',{}).values():
+    for media_type in ('photos','videos'):
+        for entry in old_album.get(media_type,[]):
+            if isinstance(entry,dict) and entry.get('url'):
+                known_media[entry['url'].split('=')[0]]='video' if media_type=='videos' else 'photo'
+
 albums={}
 seen=set()
 for source_path,item,url in iter_album_records(records):
@@ -74,11 +102,10 @@ for source_path,item,url in iter_album_records(records):
         urls=list(dict.fromkeys(re.findall(r'https://lh3\.googleusercontent\.com/pw/[A-Za-z0-9_-]+',html)))
 
 
-        video_meta={}
-        for base in urls:
-            meta=probe_video(base)
-            if meta:
-                video_meta[base]=meta
+        video_meta={base:{'contentType':'video/mp4','disposition':''} for base in urls if known_media.get(base)=='video'}
+        unknown=[base for base in urls if base not in known_media]
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            video_meta.update({base:meta for base,meta in zip(unknown,pool.map(probe_video,unknown)) if meta})
 
         if not urls:
             raise ValueError('No shared media found')
@@ -137,3 +164,4 @@ if albums != previous.get('albums'):
     path.write_text(json.dumps(result,ensure_ascii=False,separators=(',',':'))+'\n')
 else:
     print('Photo index unchanged')
+

@@ -124,6 +124,7 @@
       if(index.updatedAt===previousUpdatedAt)return false;
 
       lunchAlbumCache.clear();
+      photoAlbumErrors.clear();
       lunchAlbumErrors.clear();
 
       const lunchGroups=remoteData?.lunches||{};
@@ -321,20 +322,96 @@
       </div>`;
   }
 
+  function isGooglePhotosUrl(value){
+    try{
+      const url=new URL(String(value||""));
+      return url.protocol==="https:" && (url.hostname==="photos.app.goo.gl" || url.hostname==="photos.google.com" || (url.hostname==="goo.gl" && url.pathname.startsWith("/photos/")));
+    }catch(e){return false}
+  }
+  function normalizedAlbumUrl(value){return String(value||"").split("#")[0].replace(/\/$/,"");}
+  function albumSourceUrl(item){
+    return [item?.photosUrl,item?.albumUrl,item?.photoAlbumUrl,item?.url].find(isGooglePhotosUrl)||"";
+  }
+  function photoAlbumRoute(origin,url){return "photos/"+origin+"/"+encodeURIComponent(url);}
+  function routeSection(route){
+    return route.startsWith("album/")||route.startsWith("photos/")?route.split("/")[1]:route;
+  }
+  function historicalEventItems(key){
+    const celebrationId=key==="madrid2023"?"MADRID2023":"ANIV2025";
+    return remoteData && Array.isArray(remoteData.events)
+      ? remoteData.events.filter(x=>x.celebrationId===celebrationId)
+      : C.historicalEvents?.[key]||[];
+  }
+  function photoItemsForOrigin(origin){
+    if(origin==="madrid"||origin==="barcelona")return lunchItems(origin);
+    if(origin==="madrid2023"||origin==="anniversary2025")return historicalEventItems(origin);
+    if(origin==="moments")return remoteData?.moments||C.otherMoments||[];
+    return [];
+  }
+  function containsPhotoAlbum(node,url){
+    if(typeof node==="string")return isGooglePhotosUrl(node)&&normalizedAlbumUrl(node)===normalizedAlbumUrl(url);
+    return node && typeof node==="object" && Object.values(node).some(value=>containsPhotoAlbum(value,url));
+  }
+  function publishedPhotoAlbum(url){
+    return Object.values(lunchAlbumIndex?.albums||{}).find(album=>normalizedAlbumUrl(albumSourceUrl(album))===normalizedAlbumUrl(url))||null;
+  }
+  const photoAlbumPending=new Map(),photoAlbumErrors=new Map();
+  function loadPhotoAlbum(url){
+    if(photoAlbumPending.has(url))return photoAlbumPending.get(url);
+    const pending=loadAlbumIndex(true).then(()=>{
+      const album=publishedPhotoAlbum(url);
+      if(!albumMedia(album).length)throw new Error("PHOTO_INDEX_PENDING");
+      photoAlbumErrors.delete(url);return album;
+    }).catch(()=>{
+      photoAlbumErrors.set(url,lang==="es"?"Las fotos de este álbum todavía se están preparando. Vuelve a intentarlo en unos minutos.":"This album’s photos are still being prepared. Please try again in a few minutes.");
+    }).finally(()=>photoAlbumPending.delete(url));
+    photoAlbumPending.set(url,pending);return pending;
+  }
+  function photoGallery(route){
+    const parts=route.split("/"),origin=parts[1],es=lang==="es";
+    const allowed=["home","madrid2023","anniversary2025","madrid","barcelona","moments","memoriam","next","future-madrid2028","future-barcelona2030"];
+    const back=allowed.includes(origin)?origin:"home";
+    let url="";try{url=decodeURIComponent(parts.slice(2).join("/"))}catch(e){}
+    const item=photoItemsForOrigin(back).find(item=>containsPhotoAlbum(item,url));
+    const album=isGooglePhotosUrl(url)?publishedPhotoAlbum(url):null;
+    const title=(es?item?.name:item?.nameEn||item?.name)||item?.title?.[lang]||item?.title?.es||(typeof item?.title==="string"?item.title:"")||(es?album?.name:album?.nameEn||album?.name)||album?.title?.[lang]||t("gallery");
+    const parent=(C.nav[lang]||[]).find(([key])=>key===back)?.[1]||(es?"Inicio":"Home");
+    const backLabel=(es?"Volver a ":"Back to ")+parent;
+    const backLink=`<a class="btn btn-primary" href="#${escapeHtml(back)}">${escapeHtml(backLabel)}</a>`;
+    let content;
+    if(!isGooglePhotosUrl(url))content=`<p role="alert">${es?"No se ha encontrado este álbum.":"This album could not be found."}</p>`;
+    else if(albumMedia(album).length){
+      const media=albumMedia(album),photos=media.filter(x=>x.type!=="video"),videos=media.filter(x=>x.type==="video");
+      const count=[photos.length?`${photos.length} ${es?(photos.length===1?"foto":"fotos"):(photos.length===1?"photo":"photos")}`:"",videos.length?`${videos.length} ${es?(videos.length===1?"vídeo":"vídeos"):(videos.length===1?"video":"videos")}`:""].filter(Boolean).join(" · ");
+      content=`<p class="album-count">${count}${photos.length?(es?" · Pulsa una foto para ampliarla":" · Select a photo to enlarge"):""}</p>
+        <div class="lunch-gallery-grid" data-photo-title="${escapeHtml(title)}">${media.map((entry,index)=>entry.type==="video"
+          ? `<div class="carousel-slide lunch-gallery-video-wrap"><video class="lunch-gallery-video" controls playsinline preload="metadata" poster="${escapeHtml(entry.posterUrl||entry.thumbnailUrl||"")}" aria-label="${es?"Vídeo":"Video"} ${index+1}"><source src="${escapeHtml(entry.url)}" type="${escapeHtml(entry.contentType||"video/mp4")}"></video></div>`
+          : `<div class="carousel-slide"><button class="lunch-gallery-photo carousel-photo-open" type="button" data-album-photo="${index}" aria-haspopup="dialog" aria-label="${es?"Ampliar foto":"Enlarge photo"} ${index+1}"><img src="${escapeHtml(entry.thumbnailUrl||entry.url)}" data-full-src="${escapeHtml(entry.url)}" alt="${escapeHtml(title)} · ${index+1}" loading="lazy" decoding="async"></button></div>`).join("")}</div>`;
+    }else if(photoAlbumErrors.has(url))content=`<p role="status">${escapeHtml(photoAlbumErrors.get(url))}</p><button class="btn btn-secondary" type="button" data-photo-album-retry="${escapeHtml(url)}">${es?"Volver a intentar":"Try again"}</button>`;
+    else content=`<p class="album-loading" role="status" data-photo-album-load="${escapeHtml(url)}">${es?"Cargando las fotografías del álbum…":"Loading the album photographs…"}</p>`;
+    return `<main class="lunch-album-page"><div class="album-toolbar"><div class="container">${backLink}<span>${escapeHtml(title)}</span></div></div><section class="section"><div class="container"><h1>${escapeHtml(title)}</h1>${content}<div class="album-bottom">${backLink}</div></div></section></main>`;
+  }
+  function initPhotoAlbumUI(){
+    const origin=routeSection(currentRoute());
+    // Every Google Photos link, including links added in future sections, stays in the app.
+    $$("a[href]").forEach(link=>{
+      const url=link.getAttribute("href");
+      if(!isGooglePhotosUrl(url))return;
+      link.setAttribute("href","#"+photoAlbumRoute(origin,url));
+      link.removeAttribute("target");link.removeAttribute("rel");
+    });
+    const loader=$("[data-photo-album-load]");
+    if(loader){const route=currentRoute();loadPhotoAlbum(loader.dataset.photoAlbumLoad).finally(()=>{if(currentRoute()===route)render()});}
+    $$("[data-photo-album-retry]").forEach(button=>button.addEventListener("click",()=>{photoAlbumErrors.delete(button.dataset.photoAlbumRetry);render()}));
+  }
+
   function historical(key){
     const item = C.historical[key];
-    const celebrationId = key==="madrid2023" ? "MADRID2023" : "ANIV2025";
-
-    let events = null;
-    if(remoteData && Array.isArray(remoteData.events)){
-      events = remoteData.events.filter(x => x.celebrationId === celebrationId);
-    } else if(C.historicalEvents && Array.isArray(C.historicalEvents[key])) {
-      events = C.historicalEvents[key];
-    }
+    const events=historicalEventItems(key);
 
     function linkButton(url,label){
       if(!url || url==="#pending") return `<span class="event-link disabled">${label} · ${t("pending")}</span>`;
-      return `<a class="event-link" href="${url}" target="_blank" rel="noopener">${label} →</a>`;
+      return `<a class="event-link" href="${escapeHtml(isGooglePhotosUrl(url)?"#"+photoAlbumRoute(key,url):url)}"${isGooglePhotosUrl(url)?"":' target="_blank" rel="noopener"'}>${label} →</a>`;
     }
 
     function multiLinks(items,label){
@@ -360,8 +437,8 @@
           </div>
           <div class="event-links">
             ${linkButton(ev.photosUrl,t("eventPhotos"))}
-            ${multiLinks(ev.documents,t("eventDocs"))}
-            ${multiLinks(ev.videos,t("eventVideos"))}
+            ${multiLinks(rawEvent.documents,t("eventDocs"))}
+            ${multiLinks(rawEvent.videos,t("eventVideos"))}
           </div>
         </div>
       </article>
@@ -450,7 +527,7 @@
     }
     return `<main class="lunch-album-page"><div class="album-toolbar"><div class="container"><a class="btn btn-primary" href="#${city}">${es?"Volver a ":"Back to "}${cityName}</a><span>${escapeHtml(title)}</span></div></div>
       <section class="section"><div class="container"><h1>${escapeHtml(title)}</h1>${content}
-      ${album?`<div class="album-bottom"><a class="btn btn-primary" href="#${city}">${es?"Volver a ":"Back to "}${cityName}</a><a class="btn btn-secondary" href="${escapeHtml(album.url)}" target="_blank" rel="noopener">${es?"Abrir también en Google Photos":"Also open in Google Photos"}</a></div>`:""}</div></section></main>`;
+      ${album?`<div class="album-bottom"><a class="btn btn-primary" href="#${city}">${es?"Volver a ":"Back to "}${cityName}</a></div>`:""}</div></section></main>`;
   }
   function initLunchAlbumUI(openPhoto){
     $$("[data-lunch-cover]").forEach(cover=>{
@@ -493,7 +570,7 @@
             </div>
             ${href==="#pending"
               ? `<span class="event-link disabled">${t("viewAlbum")} · ${t("pending")}</span>`
-              : `<a class="event-link" href="${href}" target="_blank" rel="noopener">${t("viewAlbum")} →</a>`}
+              : `<a class="event-link" href="${escapeHtml(isGooglePhotosUrl(href)?"#"+photoAlbumRoute("moments",href):href)}"${isGooglePhotosUrl(href)?"":' target="_blank" rel="noopener"'}>${t("viewAlbum")} →</a>`}
           </div>
         </article>`;
     }).join("") : `<p>${lang==="es"?"Todavía no hay otros momentos publicados.":"No other moments have been published yet."}</p>`;
@@ -638,6 +715,7 @@
   }
 
   function routeContent(route){
+    if(route.startsWith("photos/")) return photoGallery(route);
     if(route.startsWith("album/")) return lunchGallery(route);
     if(route==="home") return home();
     if(route==="madrid2023") return historical("madrid2023");
@@ -666,7 +744,7 @@
     document.documentElement.lang=lang;
     document.title = `${C.meta.name} · ${route==="home"?(lang==="es"?"Inicio":"Home"):route}`;
     document.getElementById("app").innerHTML = header()+routeContent(route)+footer()+photoLightboxMarkup();
-    $$(".nav-link").forEach(a=>a.classList.toggle("active",a.dataset.route===(route.startsWith("album/")?route.split("/")[1]:route)));
+    $$(".nav-link").forEach(a=>a.classList.toggle("active",a.dataset.route===routeSection(route)));
     bindUI();
     window.scrollTo(0,0);
   }
@@ -798,6 +876,7 @@
     const openPhoto=initPhotoLightbox();
     initCarousels(openPhoto);
     initLunchAlbumUI(openPhoto);
+    initPhotoAlbumUI();
     $$("[data-lang]").forEach(btn=>btn.addEventListener("click",()=>{
       lang=btn.dataset.lang;localStorage.setItem("mba83-lang",lang);render();
     }));
@@ -888,4 +967,5 @@
     render();
   });
 })();
+
 
