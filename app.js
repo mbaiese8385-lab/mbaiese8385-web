@@ -93,12 +93,19 @@
   function enrichWithAlbum(item){
     const album=albumForItem(item);
     if(!album) return item;
+    // Published selections belong to the card; the album index supplies the full gallery.
+    const selectedPhotos=Array.isArray(item.photos) ? item.photos.filter(photo=>photo?.url) : [];
+    const selectedMedia=Array.isArray(item.media) ? item.media.filter(entry=>entry && (entry.url||entry.thumbnailUrl||entry.posterUrl)) : [];
+    const cardMedia=selectedMedia.length ? selectedMedia
+      : selectedPhotos.length ? selectedPhotos.map(photo=>({...photo,type:"photo"}))
+      : item.coverUrl ? [{type:"photo",url:item.coverUrl,primary:true}]
+      : albumMedia(album);
     return {
       ...item,
-      coverUrl:album.coverUrl || item.coverUrl || "",
-      photos:Array.isArray(album.photos) ? album.photos : (item.photos||[]),
+      coverUrl:item.coverUrl || album.coverUrl || "",
+      photos:selectedPhotos.length ? selectedPhotos : (album.photos||[]),
       videos:Array.isArray(album.videos) ? album.videos : (item.videos||[]),
-      media:albumMedia(album),
+      media:cardMedia,
       albumUrl:album.albumUrl || album.url || item.albumUrl || item.photosUrl || item.url || ""
     };
   }
