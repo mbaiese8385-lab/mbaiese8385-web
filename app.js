@@ -261,8 +261,8 @@
               <h1>${t("sharedStory")}</h1>
               <p>${t("intro")}</p>
               <div class="hero-buttons">
-                <a class="btn btn-primary" href="#next">${lang==="es"?"Ver próximas celebraciones":"See next reunions"}</a>
-                <a class="btn btn-secondary" href="#madrid2023">${lang==="es"?"Explorar recuerdos":"Explore memories"}</a>
+                <a class="btn btn-primary" href="#madrid2023">${lang==="es"?"Explorar recuerdos":"Explore memories"}</a>
+                <a class="btn btn-secondary" href="#next">${lang==="es"?"Ver próximas celebraciones":"See next reunions"}</a>
                 ${isAdminDevice() ? `<a class="btn btn-secondary admin-edit-btn" href="${ADMIN_URL}" target="_blank" rel="noopener">${lang==="es"?"Editar web":"Edit website"}</a>` : ""}
               </div>
             </div>
