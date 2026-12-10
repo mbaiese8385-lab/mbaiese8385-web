@@ -240,6 +240,8 @@
   const homeCards = () => [
     ["madrid2023","2023", lang==="es"?"40 Aniv. Madrid 2023":"40th Anniversary Madrid 2023", lang==="es"?"Recuerdos del encuentro de Madrid.":"Memories from the Madrid gathering."],
     ["anniversary2025","2025", lang==="es"?"40 Aniv. 2025":"40th Anniversary 2025", lang==="es"?"Fotos, vídeos y documentos.":"Photos, videos and documents."],
+    ["madrid", "Madrid", lang==="es"?"Comidas de Madrid":"Madrid lunches", lang==="es"?"Los encuentros de todos los años.":"Gatherings from every year."],
+    ["barcelona", "Barcelona", lang==="es"?"Comidas de Barcelona":"Barcelona lunches", lang==="es"?"Los encuentros de todos los años.":"Gatherings from every year."],
     ["moments",lang==="es"?"83–hoy":"83–today", t("moments"), lang==="es"?"Encuentros y recuerdos fuera de las celebraciones generales.":"Gatherings and memories outside the main class celebrations."],
     ["memoriam","In Memoriam","In Memoriam", lang==="es"?"Un espacio para recordar a los compañeros que ya no están con nosotros.":"A space to remember classmates who are no longer with us."],
     ["next","2028 · 2030", lang==="es"?"Próximamente":"Next", lang==="es"?"Las próximas grandes celebraciones.":"The next major reunions."]
@@ -261,14 +263,14 @@
               <h1>${t("sharedStory")}</h1>
               <p>${t("intro")}</p>
               <div class="hero-buttons">
-                <a class="btn btn-primary" href="#madrid2023">${lang==="es"?"Explorar recuerdos":"Explore memories"}</a>
+                <a class="btn btn-primary" href="#history">${lang==="es"?"Explorar recuerdos":"Explore memories"}</a>
                 <a class="btn btn-secondary" href="#next">${lang==="es"?"Ver próximas celebraciones":"See next reunions"}</a>
                 ${isAdminDevice() ? `<a class="btn btn-secondary admin-edit-btn" href="${ADMIN_URL}" target="_blank" rel="noopener">${lang==="es"?"Editar web":"Edit website"}</a>` : ""}
               </div>
             </div>
           </div>
         </section>
-        <section class="section soft">
+        <section class="section soft" id="history">
           <div class="container">
             <div class="section-head"><h2>${lang==="es"?"Nuestra historia":"Our story"}</h2>
               <p>${lang==="es"?"Un archivo vivo de encuentros, fotografías, vídeos y documentos de la promoción.":"A living archive of gatherings, photographs, videos and documents from the class."}</p>
@@ -341,6 +343,7 @@
   }
   function photoAlbumRoute(origin,url){return "photos/"+origin+"/"+encodeURIComponent(url);}
   function routeSection(route){
+    if(route==="history")return "home";
     return route.startsWith("album/")||route.startsWith("photos/")?route.split("/")[1]:route;
   }
   function historicalEventItems(key){
@@ -726,7 +729,7 @@
   function routeContent(route){
     if(route.startsWith("photos/")) return photoGallery(route);
     if(route.startsWith("album/")) return lunchGallery(route);
-    if(route==="home") return home();
+    if(route==="home"||route==="history") return home();
     if(route==="madrid2023") return historical("madrid2023");
     if(route==="anniversary2025") return historical("anniversary2025");
     if(route==="madrid") return lunches("madrid");
@@ -756,6 +759,7 @@
     $$(".nav-link").forEach(a=>a.classList.toggle("active",a.dataset.route===routeSection(route)));
     bindUI();
     window.scrollTo(0,0);
+    if(route==="history")$("#history")?.scrollIntoView({block:"start"});
   }
 
 
