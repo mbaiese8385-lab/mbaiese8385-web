@@ -30,6 +30,31 @@ def probe_video(base_url):
         return None
     return None
 
+def album_media_types(html):
+    """Use album metadata so a failed download probe never turns a video into a photo."""
+    result={}
+    for match in re.finditer(r"AF_initDataCallback\(\{key: 'ds:1'.*?data:",html,re.S):
+        try:
+            data,_=json.JSONDecoder().raw_decode(html[match.end():])
+            rows=data[1]
+        except (ValueError,TypeError,IndexError):
+            continue
+        if not isinstance(rows,list):
+            continue
+        for row in rows:
+            if not isinstance(row,list) or len(row)<10:
+                continue
+            image=row[1]
+            metadata=row[9]
+            if not isinstance(image,list) or not image or not isinstance(image[0],str):
+                continue
+            if not re.fullmatch(r'https://lh3\.googleusercontent\.com/pw/[A-Za-z0-9_-]+',image[0]):
+                continue
+            if not isinstance(metadata,dict):
+                continue
+            result[image[0]]='video' if '76647426' in metadata else 'photo'
+    return result
+
 def google_photos_url(item):
     if not isinstance(item,dict):
         return ''
@@ -102,8 +127,10 @@ for source_path,item,url in iter_album_records(records):
         urls=list(dict.fromkeys(re.findall(r'https://lh3\.googleusercontent\.com/pw/[A-Za-z0-9_-]+',html)))
 
 
-        video_meta={base:{'contentType':'video/mp4','disposition':''} for base in urls if known_media.get(base)=='video'}
-        unknown=[base for base in urls if base not in known_media]
+        media_types=album_media_types(html)
+        video_meta={base:{'contentType':'video/mp4','disposition':''} for base in urls if media_types.get(base)=='video' or known_media.get(base)=='video'}
+        # Recheck uncertain items, including old entries classified by a failed probe.
+        unknown=[base for base in urls if base not in media_types and base not in video_meta]
         with ThreadPoolExecutor(max_workers=6) as pool:
             video_meta.update({base:meta for base,meta in zip(unknown,pool.map(probe_video,unknown)) if meta})
 
