@@ -23,11 +23,11 @@ img{max-width:100%;display:block}
   position:sticky;top:0;z-index:50;background:rgba(255,255,255,.96);
   backdrop-filter:blur(12px);border-bottom:1px solid var(--line)
 }
-.header-inner{height:78px;display:flex;align-items:center;gap:22px}
+.header-inner{min-height:78px;height:auto;padding:8px 0;display:flex;align-items:center;gap:22px}
 .brand-mini{display:flex;align-items:center;gap:12px;min-width:195px}
 .brand-mini img{width:58px;height:58px;object-fit:contain}
 .brand-mini strong{font-family:var(--serif);font-size:20px;letter-spacing:.02em}
-.desktop-nav{display:flex;align-items:center;gap:8px;flex:1;justify-content:center}
+.desktop-nav{display:flex;align-items:center;gap:4px;flex:1;min-width:0;flex-wrap:wrap;justify-content:center}
 .nav-link{
   padding:10px 11px;border-radius:999px;font-size:14px;color:#444;white-space:nowrap;
 }

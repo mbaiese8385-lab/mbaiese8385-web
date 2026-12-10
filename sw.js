@@ -1,12 +1,12 @@
 const APP_PATH = "/mbaiese8385-web/";
 const BASE = new URL(APP_PATH, self.location.origin);
 const CACHE_PREFIX = `mba83-85-fam:${BASE.pathname}:`;
-const CACHE = `${CACHE_PREFIX}v32-independent-events`;
+const CACHE = `${CACHE_PREFIX}v33-full-event-labels`;
 
 const SHELL = [
   "",
   "index.html",
-  "styles.css?v=27",
+  "styles.css?v=33",
   "data.js?v=32",
   "app.js?v=32",
   "manifest.webmanifest",
