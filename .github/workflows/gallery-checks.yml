@@ -1,0 +1,21 @@
+name: Check photo and video galleries
+on:
+  push:
+    paths: ['app.js', 'data.js', 'text-defaults.js', 'tests/**', '.github/workflows/gallery-checks.yml']
+  pull_request:
+    paths: ['app.js', 'data.js', 'text-defaults.js', 'tests/**', '.github/workflows/gallery-checks.yml']
+permissions:
+  contents: read
+jobs:
+  galleries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check gallery behavior
+        run: |
+          node --check app.js
+          for test in tests/*.cjs; do node "$test" || exit 1; done
+          python3 tests/video-detection.py

@@ -1,0 +1,17 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const el=()=>({listeners:{},hidden:false,disabled:false,textContent:'',addEventListener(k,f){this.listeners[k]=f},focus(){},scrollTo(){},querySelectorAll(){return[]}});
+const track=el(),prev=el(),next=el(),close=el(),count=el(),title=el(),dialog=el();let paused=0;
+const player={pause(){paused++}};track.querySelectorAll=selector=>selector==='video'?[player]:[{querySelectorAll:()=>[]},{querySelectorAll:()=>[player]},{querySelectorAll:()=>[]}];track.replaceChildren=()=>{track.innerHTML=''};dialog.showModal=()=>{dialog.open=true};dialog.close=()=>{dialog.open=false;dialog.listeners.close()};
+const elements={'#photoLightbox':dialog,'.photo-lightbox-track':track,'.photo-lightbox-prev':prev,'.photo-lightbox-next':next,'.photo-lightbox-close':close,'.photo-lightbox-count':count,'#photoLightboxTitle':title};dialog.querySelector=s=>elements[s];
+const context={window:{addEventListener(){},removeEventListener(){},matchMedia:()=>({matches:false})},navigator:{userAgent:'test'},localStorage:{getItem:()=>null},document:{querySelector:s=>elements[s],addEventListener(){},body:{classList:{add(){},remove(){}}}},location:{hash:'#home'},URL,URLSearchParams,Map,setTimeout,clearTimeout,setInterval(){},console};vm.createContext(context);vm.runInContext(fs.readFileSync('data.js','utf8'),context);vm.runInContext(fs.readFileSync('app.js','utf8').replace(/\}\)\(\);\s*$/,'window.testAPI={albumMedia,initPhotoLightbox};})();'),context);
+const api=context.window.testAPI,p={url:'https://lh3.googleusercontent.com/pw/PHOTO=w1800'},v={url:'https://lh3.googleusercontent.com/pw/VIDEO=dv',posterUrl:'poster',contentType:'video/mp4'};
+assert.equal(api.albumMedia({photos:[p],videos:[v]}).map(x=>x.type).join(','),'photo,video');
+assert.equal(api.albumMedia({videos:[v]}).length,1);
+const stale={url:v.url.replace('=dv','=w700'),type:'photo'};
+const result=api.albumMedia({media:[p,stale],videos:[v,v]});assert.equal(result.length,2);assert.equal(result[1].type,'video');assert.equal(result[1].url,v.url);
+assert.equal(api.albumMedia({photos:['movie.webm']})[0].type,'video');
+const albums=JSON.parse(fs.readFileSync('albums.json')).albums;let videos=0;for(const album of Object.values(albums)){const media=api.albumMedia(album);for(const video of album.videos||[])assert(media.some(x=>x.url===video.url&&x.type==='video'));videos+=media.filter(x=>x.type==='video').length;}assert(videos>=21);
+const slides=[p,v,p].map((item,i)=>({querySelector:s=>s==='video'?(i===1?{querySelector:()=>({src:v.url,type:'video/mp4'}),poster:'poster'}:null):(i===1?null:{dataset:{fullSrc:p.url},alt:'Photo'}),querySelectorAll:()=>[]}));
+const carousel={dataset:{photoTitle:'Album'},querySelectorAll:s=>s==='.carousel-slide'?slides:[player],querySelector:()=>null,isConnected:true};const opener={closest:()=>slides[1],isConnected:true,focus(){}};
+api.initPhotoLightbox()(carousel,1,opener);assert.match(track.innerHTML,/<video controls playsinline/);assert.equal((track.innerHTML.match(/photo-lightbox-slide/g)||[]).length,3);assert.equal(count.textContent,'2 / 3');assert.equal(dialog.open,true);next.listeners.click();assert.equal(count.textContent,'3 / 3');assert(paused>=2);close.listeners.click();assert.equal(dialog.open,false);assert.equal(track.innerHTML,'');
+console.log(`PASS: legacy/mixed/video-only albums, stale video thumbnails, deduplication, all ${videos} published videos, enlarged mixed order and pause/close.`);

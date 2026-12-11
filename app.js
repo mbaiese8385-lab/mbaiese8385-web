@@ -116,8 +116,19 @@
     };
   }
   function albumMedia(album){
-    if(Array.isArray(album?.media) && album.media.length) return album.media;
-    return (album?.photos||[]).map(photo=>({...photo,type:"photo"}));
+    const entry=value=>typeof value==="string"?{url:value}:value||{};
+    const key=value=>{const url=String(entry(value).url||"");return /^https:\/\/lh\d+\.googleusercontent\.com\//i.test(url)?url.replace(/=[^/]*$/,""):url;};
+    const knownVideos=new Map((album?.videos||[]).map(value=>[key(value),entry(value)]));
+    const candidates=[...(album?.media?.length?album.media:album?.photos||[]),...(album?.videos||[])];
+    const result=[],seen=new Set();
+    candidates.forEach(value=>{
+      const original=entry(value),identity=key(original);
+      if(!identity||seen.has(identity))return;
+      const known=knownVideos.get(identity),item={...original,...known};
+      const video=!!known||item.type==="video"||String(item.contentType||"").startsWith("video/")||/(?:=dv(?:$|[?&])|\.(?:mp4|mov|webm|m4v)(?:$|[?#]))/i.test(item.url||"");
+      result.push({...item,type:video?"video":"photo"});seen.add(identity);
+    });
+    return result;
   }
   function findAlbumForLunch(index,id){
     const albums=Object.values(index?.albums||{});
@@ -422,7 +433,7 @@
       const count=[photos.length?`${photos.length} ${es?(photos.length===1?"foto":"fotos"):(photos.length===1?"photo":"photos")}`:"",videos.length?`${videos.length} ${es?(videos.length===1?"vídeo":"vídeos"):(videos.length===1?"video":"videos")}`:""].filter(Boolean).join(" · ");
       content=`<p class="album-count">${count}${photos.length?(es?" · Pulsa una foto para ampliarla":" · Select a photo to enlarge"):""}</p>
         <div class="lunch-gallery-grid" data-photo-title="${escapeHtml(title)}">${media.map((entry,index)=>entry.type==="video"
-          ? `<div class="carousel-slide lunch-gallery-video-wrap"><video class="lunch-gallery-video" controls playsinline preload="metadata" poster="${escapeHtml(entry.posterUrl||entry.thumbnailUrl||"")}" aria-label="${es?"Vídeo":"Video"} ${index+1}"><source src="${escapeHtml(entry.url)}" type="${escapeHtml(entry.contentType||"video/mp4")}"></video></div>`
+          ? `<div class="carousel-slide lunch-gallery-video-wrap"><video class="lunch-gallery-video" controls playsinline preload="metadata" poster="${escapeHtml(entry.posterUrl||entry.thumbnailUrl||"")}" aria-label="${es?"Vídeo":"Video"} ${index+1}"><source src="${escapeHtml(entry.url)}" type="${escapeHtml(entry.contentType||"video/mp4")}"></video><button class="gallery-video-open" type="button" data-album-video="${index}" aria-haspopup="dialog">${es?"Ampliar vídeo":"Enlarge video"}</button></div>`
           : `<div class="carousel-slide"><button class="lunch-gallery-photo carousel-photo-open" type="button" data-album-photo="${index}" aria-haspopup="dialog" aria-label="${es?"Ampliar foto":"Enlarge photo"} ${index+1}"><img src="${escapeHtml(entry.thumbnailUrl||entry.url)}" data-full-src="${escapeHtml(entry.url)}" alt="${escapeHtml(title)} · ${index+1}" loading="lazy" decoding="async"></button></div>`).join("")}</div>`;
     }else if(photoAlbumErrors.has(url))content=`<p role="status">${escapeHtml(photoAlbumErrors.get(url))}</p><button class="btn btn-secondary" type="button" data-photo-album-retry="${escapeHtml(url)}">${es?"Volver a intentar":"Try again"}</button>`;
     else content=`<p class="album-loading" role="status" data-photo-album-load="${escapeHtml(url)}">${es?"Cargando las fotografías del álbum…":"Loading the album photographs…"}</p>`;
@@ -559,7 +570,7 @@
       content=`<p class="album-count">${summary}${photos.length ? (es?" · Pulsa una foto para ampliarla":" · Select a photo to enlarge") : ""}</p>
         <div class="lunch-gallery-grid" data-photo-title="${escapeHtml(title)}">${media.map((entry,index)=>{
           if(entry.type==="video"){
-            return `<div class="carousel-slide lunch-gallery-video-wrap"><video class="lunch-gallery-video" controls playsinline preload="metadata" poster="${escapeHtml(entry.posterUrl||entry.thumbnailUrl||"")}"><source src="${escapeHtml(entry.url)}" type="${escapeHtml(entry.contentType||"video/mp4")}"></video><span class="video-badge" aria-hidden="true">▶</span></div>`;
+            return `<div class="carousel-slide lunch-gallery-video-wrap"><video class="lunch-gallery-video" controls playsinline preload="metadata" poster="${escapeHtml(entry.posterUrl||entry.thumbnailUrl||"")}"><source src="${escapeHtml(entry.url)}" type="${escapeHtml(entry.contentType||"video/mp4")}"></video><button class="gallery-video-open" type="button" data-album-video="${index}" aria-haspopup="dialog">${es?"Ampliar vídeo":"Enlarge video"}</button></div>`;
           }
           return `<div class="carousel-slide"><button class="lunch-gallery-photo carousel-photo-open" type="button" data-album-photo="${index}" aria-haspopup="dialog" aria-label="${es?"Ampliar foto":"Enlarge photo"} ${index+1}"><img src="${escapeHtml(entry.thumbnailUrl||entry.url)}" data-full-src="${escapeHtml(entry.url)}" alt="${escapeHtml(title)} · ${index+1}" loading="lazy" decoding="async"></button></div>`;
         }).join("")}</div>`;
@@ -580,7 +591,7 @@
     const loader=$("[data-album-load]");
     if(loader){const route=currentRoute();loadLunchAlbum(loader.dataset.albumLoad).catch(()=>{}).finally(()=>{if(currentRoute()===route)render();});}
     $$("[data-album-retry]").forEach(button=>button.addEventListener("click",()=>{lunchAlbumErrors.delete(button.dataset.albumRetry);render();}));
-    $$("[data-album-photo]").forEach(button=>button.addEventListener("click",()=>openPhoto(button.closest(".lunch-gallery-grid"),Number(button.dataset.albumPhoto),button)));
+    $$("[data-album-photo],[data-album-video]").forEach(button=>button.addEventListener("click",()=>openPhoto(button.closest(".lunch-gallery-grid"),Number(button.dataset.albumPhoto??button.dataset.albumVideo),button)));
   }
 
   function momentItems(){
@@ -805,9 +816,9 @@
           <button class="photo-lightbox-close" type="button" aria-label="${es?"Cerrar vista ampliada":"Close enlarged view"}">×</button>
         </div>
         <div class="photo-lightbox-stage">
-          <div class="photo-lightbox-track" tabindex="0" aria-label="${es?"Fotos ampliadas":"Enlarged photos"}"></div>
-          <button class="photo-lightbox-prev" type="button" aria-label="${es?"Foto anterior":"Previous photo"}">‹</button>
-          <button class="photo-lightbox-next" type="button" aria-label="${es?"Foto siguiente":"Next photo"}">›</button>
+          <div class="photo-lightbox-track" tabindex="0" aria-label="${es?"Fotos y vídeos ampliados":"Enlarged photos and videos"}"></div>
+          <button class="photo-lightbox-prev" type="button" aria-label="${es?"Anterior":"Previous"}">‹</button>
+          <button class="photo-lightbox-next" type="button" aria-label="${es?"Siguiente":"Next"}">›</button>
         </div>
         <p class="photo-lightbox-count" aria-live="polite" aria-atomic="true"></p>
       </dialog>`;
@@ -822,6 +833,9 @@
 
     function update(index){
       currentIndex=Math.max(0,Math.min(photos.length-1,index));
+      [...track.querySelectorAll(".photo-lightbox-slide")].forEach((slide,i)=>{
+        if(i!==currentIndex)slide.querySelectorAll("video").forEach(video=>video.pause());
+      });
       count.textContent=photos.length?`${currentIndex+1} / ${photos.length}`:"";
       prev.hidden=next.hidden=photos.length<2;
       prev.disabled=currentIndex===0;
@@ -854,6 +868,7 @@
         sourceTrack.scrollTo({left:sourceSlideIndex*sourceTrack.clientWidth,behavior:"auto"});
         [...sourceCarousel.querySelectorAll(".carousel-dot")].forEach((dot,i)=>dot.classList.toggle("active",i===sourceSlideIndex));
       }
+      track.querySelectorAll("video").forEach(video=>video.pause());
       track.replaceChildren();
       if(opener?.isConnected)opener.focus({preventScroll:true});
     });
@@ -861,15 +876,21 @@
       sourceCarousel=carousel;opener=button;
       const sourceSlides=[...carousel.querySelectorAll(".carousel-slide")];
       sourceSlideIndex=Math.max(0,sourceSlides.indexOf(button.closest(".carousel-slide")));
-      const photoButtons=[...carousel.querySelectorAll(".carousel-photo-open,.lunch-gallery-photo")];
-      photos=photoButtons.map(photoButton=>{
-        const img=photoButton.querySelector("img");
-        return {url:img?.dataset.fullSrc||img?.src||"",alt:img?.alt||""};
-      }).filter(photo=>photo.url);
+      carousel.querySelectorAll("video").forEach(video=>video.pause());
+      photos=sourceSlides.map((slide,slideIndex)=>{
+        const video=slide.querySelector("video"),img=slide.querySelector(".carousel-photo-open img,.lunch-gallery-photo img");
+        if(video){
+          const source=video.querySelector("source");
+          return {type:"video",url:source?.src||video.currentSrc||video.src,poster:video.poster||"",contentType:source?.type||"video/mp4",slideIndex};
+        }
+        return {type:"photo",url:img?.dataset.fullSrc||img?.src||"",alt:img?.alt||"",slideIndex};
+      }).filter(item=>item.url);
       if(!photos.length)return;
-      const photoIndex=Math.max(0,photoButtons.indexOf(button));
-      $("#photoLightboxTitle").textContent=carousel.dataset.photoTitle||(lang==="es"?"Fotos":"Photos");
-      track.innerHTML=photos.map(photo=>`<div class="photo-lightbox-slide"><img src="${escapeHtml(photo.url)}" alt="${escapeHtml(photo.alt)}" draggable="false"></div>`).join("");
+      const photoIndex=Math.max(0,photos.findIndex(item=>item.slideIndex===sourceSlideIndex));
+      $("#photoLightboxTitle").textContent=carousel.dataset.photoTitle||(lang==="es"?"Fotos y vídeos":"Photos and videos");
+      track.innerHTML=photos.map(item=>`<div class="photo-lightbox-slide">${item.type==="video"
+        ? `<video controls playsinline preload="metadata" poster="${escapeHtml(item.poster)}" aria-label="${lang==="es"?"Vídeo":"Video"}"><source src="${escapeHtml(item.url)}" type="${escapeHtml(item.contentType)}"></video>`
+        : `<img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.alt)}" draggable="false">`}</div>`).join("");
       document.body.classList.add("photo-lightbox-open");
       dialog.showModal();
       goTo(photoIndex,false);
