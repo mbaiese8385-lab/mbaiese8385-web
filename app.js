@@ -198,7 +198,14 @@
       const album=findAlbumForLunch(index,id);
       if(!albumMedia(album).length)throw new Error("PHOTO_INDEX_PENDING");
       lunchAlbumCache.set(id,album);lunchAlbumErrors.delete(id);return album;
-    }).catch(()=>{const error=new Error(lang==="es"?"Estamos preparando las fotos de este álbum. Se actualizan automáticamente; vuelve a intentarlo en unos minutos.":"We are preparing this album’s photos. They update automatically; please try again in a few minutes.");lunchAlbumErrors.set(id,error.message);throw error;}).finally(()=>lunchAlbumPending.delete(id));
+    }).catch(async()=>{
+      const item=[...lunchItems("madrid"),...lunchItems("barcelona")].find(entry=>String(entry.id)===String(id));
+      const url=item?.url||item?.photosUrl;
+      const album=isGooglePhotosUrl(url)?await loadPhotoAlbum(url):null;
+      if(albumMedia(album).length){lunchAlbumCache.set(id,album);lunchAlbumErrors.delete(id);return album;}
+      const error=new Error(lang==="es"?"No se han podido cargar las fotos. Vuelve a intentarlo.":"The photos could not be loaded. Please try again.");
+      lunchAlbumErrors.set(id,error.message);throw error;
+    }).finally(()=>lunchAlbumPending.delete(id));
     lunchAlbumPending.set(id,pending);return pending;
   }
 
@@ -373,18 +380,26 @@
     if(typeof node==="string")return isGooglePhotosUrl(node)&&normalizedAlbumUrl(node)===normalizedAlbumUrl(url);
     return node && typeof node==="object" && Object.values(node).some(value=>containsPhotoAlbum(value,url));
   }
+  const livePhotoAlbums=new Map();
   function publishedPhotoAlbum(url){
-    return Object.values(lunchAlbumIndex?.albums||{}).find(album=>normalizedAlbumUrl(albumSourceUrl(album))===normalizedAlbumUrl(url))||null;
+    return livePhotoAlbums.get(normalizedAlbumUrl(url))||Object.values(lunchAlbumIndex?.albums||{}).find(album=>normalizedAlbumUrl(albumSourceUrl(album))===normalizedAlbumUrl(url))||null;
   }
   const photoAlbumPending=new Map(),photoAlbumErrors=new Map();
   function loadPhotoAlbum(url){
     if(photoAlbumPending.has(url))return photoAlbumPending.get(url);
-    const pending=loadAlbumIndex(true).then(()=>{
-      const album=publishedPhotoAlbum(url);
-      if(!albumMedia(album).length)throw new Error("PHOTO_INDEX_PENDING");
+    const pending=(async()=>{
+      if(!isGooglePhotosUrl(url))throw new Error("INVALID_PHOTO_ALBUM");
+      try{await loadAlbumIndex(true);}catch(error){/* A live read also works when the scheduled index is unavailable. */}
+      let album=publishedPhotoAlbum(url);
+      if(!albumMedia(album).length){
+        const result=await requestPublicData({action:"photoAlbum",url},45000);
+        album=result?.ok===true?result.album:null;
+        if(normalizedAlbumUrl(albumSourceUrl(album||{}))!==normalizedAlbumUrl(url)||!albumMedia(album).length)throw new Error("PHOTO_ALBUM_UNAVAILABLE");
+        livePhotoAlbums.set(normalizedAlbumUrl(url),album);
+      }
       photoAlbumErrors.delete(url);return album;
-    }).catch(()=>{
-      photoAlbumErrors.set(url,lang==="es"?"Las fotos de este álbum todavía se están preparando. Vuelve a intentarlo en unos minutos.":"This album’s photos are still being prepared. Please try again in a few minutes.");
+    })().catch(()=>{
+      photoAlbumErrors.set(url,lang==="es"?"No se han podido cargar las fotos de este álbum. Vuelve a intentarlo.":"This album’s photos could not be loaded. Please try again.");
     }).finally(()=>photoAlbumPending.delete(url));
     photoAlbumPending.set(url,pending);return pending;
   }

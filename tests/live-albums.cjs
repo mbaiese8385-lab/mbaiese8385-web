@@ -1,0 +1,22 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+let index={albums:{}},indexFails=false,calls=[];
+const context={window:{addEventListener(){},location:{href:'https://mbaiese8385-lab.github.io/mbaiese8385-web/'}},navigator:{userAgent:'test'},localStorage:{getItem:()=>null},document:{querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){}},location:{hash:'#home'},Map,URL,URLSearchParams,setTimeout,clearTimeout,setInterval(){},console,fetch:async()=>{if(indexFails)throw Error('offline index');return{ok:true,json:async()=>index};}};
+vm.createContext(context);vm.runInContext(fs.readFileSync('data.js','utf8'),context);
+const source=fs.readFileSync('app.js','utf8').replace(/\}\)\(\);\s*$/,'window.testAPI={photoGallery,photoAlbumRoute,loadPhotoAlbum,loadLunchAlbum,publishedPhotoAlbum,setData:d=>remoteData=d,setReader:fn=>requestPublicData=fn};})();');
+vm.runInContext(source,context);const api=context.window.testAPI;
+const url='https://photos.app.goo.gl/new-event',photo={type:'photo',url:'https://lh3.googleusercontent.com/pw/ONE=w1800',thumbnailUrl:'https://lh3.googleusercontent.com/pw/ONE=w700'},video={type:'video',url:'https://lh3.googleusercontent.com/pw/TWO=dv',posterUrl:photo.url};
+const album=link=>({albumUrl:link,media:[photo,video]});
+(async()=>{
+  api.setData({events:[],moments:[],lunches:{madrid:[],barcelona:[]}});
+  api.setReader(async params=>{calls.push(params);return{ok:true,album:album(params.url)};});
+  const first=api.loadPhotoAlbum(url),second=api.loadPhotoAlbum(url);assert.equal(first,second);
+  await first;assert.equal(calls.length,1);assert.equal(calls[0].action,'photoAlbum');
+  assert.match(api.photoGallery(api.photoAlbumRoute('anniversary2025',url)),/1 foto · 1 vídeo/);
+  assert.match(api.photoGallery(api.photoAlbumRoute('anniversary2025',url)),/Volver a 40 Aniv. 2025/);
+  await api.loadPhotoAlbum(url);assert.equal(calls.length,1,'live result remains available after reading an older index');
+  indexFails=true;const other='https://photos.app.goo.gl/with-index-offline';await api.loadPhotoAlbum(other);assert.equal(calls.length,2);assert(api.publishedPhotoAlbum(other));
+  const rejected='https://photos.app.goo.gl/rejected';api.setReader(async()=>({ok:true,album:album(url)}));await api.loadPhotoAlbum(rejected);assert.equal(api.publishedPhotoAlbum(rejected),null);assert.match(api.photoGallery(api.photoAlbumRoute('moments',rejected)),/data-photo-album-retry=/);
+  const lunchUrl='https://photos.app.goo.gl/new-lunch';api.setData({events:[],moments:[],lunches:{madrid:[{id:'NEW-LUNCH',url:lunchUrl}],barcelona:[]}});
+  api.setReader(async params=>({ok:true,album:album(params.url)}));const lunch=await api.loadLunchAlbum('NEW-LUNCH');assert.equal(lunch.albumUrl,lunchUrl);assert.equal(lunch.media.length,2);
+  console.log('PASS: new event/lunch albums load automatically without the scheduled index; duplicate requests merge, live cache survives, wrong albums are rejected, photo/video and return navigation remain intact.');
+})().catch(error=>{console.error(error);process.exitCode=1;});
