@@ -817,10 +817,12 @@
         </div>
         <div class="photo-lightbox-stage">
           <div class="photo-lightbox-track" tabindex="0" aria-label="${es?"Fotos y vídeos ampliados":"Enlarged photos and videos"}"></div>
+        </div>
+        <div class="photo-lightbox-controls">
           <button class="photo-lightbox-prev" type="button" aria-label="${es?"Anterior":"Previous"}">‹</button>
+          <p class="photo-lightbox-count" aria-live="polite" aria-atomic="true"></p>
           <button class="photo-lightbox-next" type="button" aria-label="${es?"Siguiente":"Next"}">›</button>
         </div>
-        <p class="photo-lightbox-count" aria-live="polite" aria-atomic="true"></p>
       </dialog>`;
   }
 
@@ -917,9 +919,10 @@
         });
       });
       const goTo=(nextIndex,smooth=true)=>{
-        index=Math.max(0,Math.min(slides.length-1,nextIndex));
+        const wrapped=nextIndex<0||nextIndex>=slides.length;
+        index=((nextIndex%slides.length)+slides.length)%slides.length;
         slides.forEach((slide,i)=>{if(i!==index)slide.querySelectorAll("video").forEach(video=>video.pause())});
-        track.scrollTo({left:index*track.clientWidth,behavior:smooth?"smooth":"auto"});
+        track.scrollTo({left:index*track.clientWidth,behavior:smooth&&!wrapped&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches?"smooth":"instant"});
         dots.forEach((dot,i)=>dot.classList.toggle("active",i===index));
       };
       const prev=carousel.querySelector(".carousel-arrow.prev"),next=carousel.querySelector(".carousel-arrow.next");
