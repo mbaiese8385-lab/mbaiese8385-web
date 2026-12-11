@@ -14,4 +14,12 @@ const albums=JSON.parse(fs.readFileSync('albums.json')).albums;let videos=0;for(
 const slides=[p,v,p].map((item,i)=>({querySelector:s=>s==='video'?(i===1?{querySelector:()=>({src:v.url,type:'video/mp4'}),poster:'poster'}:null):(i===1?null:{dataset:{fullSrc:p.url},alt:'Photo'}),querySelectorAll:()=>[]}));
 const carousel={dataset:{photoTitle:'Album'},querySelectorAll:s=>s==='.carousel-slide'?slides:[player],querySelector:()=>null,isConnected:true};const opener={closest:()=>slides[1],isConnected:true,focus(){}};
 api.initPhotoLightbox()(carousel,1,opener);assert.match(track.innerHTML,/<video controls playsinline/);assert.equal((track.innerHTML.match(/photo-lightbox-slide/g)||[]).length,3);assert.equal(count.textContent,'2 / 3');assert.equal(dialog.open,true);next.listeners.click();assert.equal(count.textContent,'3 / 3');assert(paused>=2);close.listeners.click();assert.equal(dialog.open,false);assert.equal(track.innerHTML,'');
-console.log(`PASS: legacy/mixed/video-only albums, stale video thumbnails, deduplication, all ${videos} published videos, enlarged mixed order and pause/close.`);
+api.initPhotoLightbox()(carousel,1,opener);
+next.listeners.click();assert.equal(count.textContent,'3 / 3');assert.equal(next.disabled,false);
+next.listeners.click();assert.equal(count.textContent,'1 / 3');assert.equal(prev.disabled,false);
+prev.listeners.click();assert.equal(count.textContent,'3 / 3');
+dialog.listeners.keydown({key:'ArrowRight',preventDefault(){}});assert.equal(count.textContent,'1 / 3');
+dialog.listeners.keydown({key:'ArrowLeft',preventDefault(){}});assert.equal(count.textContent,'3 / 3');
+close.listeners.click();
+console.log(`PASS: legacy/mixed/video-only albums, stale video thumbnails, deduplication, all ${videos} published videos, enlarged mixed order, circular arrows/keyboard and pause/close.`);
+

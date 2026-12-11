@@ -834,18 +834,18 @@
     let currentIndex=0,photos=[],opener=null,sourceCarousel=null,sourceSlideIndex=0,scrollTimer=null;
 
     function update(index){
-      currentIndex=Math.max(0,Math.min(photos.length-1,index));
+      currentIndex=photos.length?((index%photos.length)+photos.length)%photos.length:0;
       [...track.querySelectorAll(".photo-lightbox-slide")].forEach((slide,i)=>{
         if(i!==currentIndex)slide.querySelectorAll("video").forEach(video=>video.pause());
       });
       count.textContent=photos.length?`${currentIndex+1} / ${photos.length}`:"";
       prev.hidden=next.hidden=photos.length<2;
-      prev.disabled=currentIndex===0;
-      next.disabled=currentIndex===photos.length-1;
+      prev.disabled=next.disabled=photos.length<2;
     }
     function goTo(index,smooth=true){
+      const wrapped=index<0||index>=photos.length;
       update(index);
-      track.scrollTo({left:currentIndex*track.clientWidth,behavior:smooth&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches?"smooth":"auto"});
+      track.scrollTo({left:currentIndex*track.clientWidth,behavior:smooth&&!wrapped&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches?"smooth":"instant"});
     }
     close.addEventListener("click",()=>dialog.close());
     prev.addEventListener("click",()=>goTo(currentIndex-1));
