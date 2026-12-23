@@ -142,6 +142,7 @@
     )||null;
   }
   async function refreshPublishedAlbums(){
+    await refreshVisiblePhotoAlbum();
     try{
       const previousUpdatedAt=lunchAlbumIndex?.updatedAt||"";
       const index=await loadAlbumIndex(true);
@@ -392,6 +393,7 @@
     return node && typeof node==="object" && Object.values(node).some(value=>containsPhotoAlbum(value,url));
   }
   const livePhotoAlbums=new Map();
+  const photoAlbumCheckedAt=new Map();
   function publishedPhotoAlbum(url){
     return livePhotoAlbums.get(normalizedAlbumUrl(url))||Object.values(lunchAlbumIndex?.albums||{}).find(album=>normalizedAlbumUrl(albumSourceUrl(album))===normalizedAlbumUrl(url))||null;
   }
@@ -401,18 +403,40 @@
     const pending=(async()=>{
       if(!isGooglePhotosUrl(url))throw new Error("INVALID_PHOTO_ALBUM");
       try{await loadAlbumIndex(true);}catch(error){/* A live read also works when the scheduled index is unavailable. */}
-      let album=publishedPhotoAlbum(url);
-      if(!albumMedia(album).length){
-        const result=await requestPublicData({action:"photoAlbum",url},45000);
-        album=result?.ok===true?result.album:null;
-        if(normalizedAlbumUrl(albumSourceUrl(album||{}))!==normalizedAlbumUrl(url)||!albumMedia(album).length)throw new Error("PHOTO_ALBUM_UNAVAILABLE");
-        livePhotoAlbums.set(normalizedAlbumUrl(url),album);
+      const key=normalizedAlbumUrl(url),previous=publishedPhotoAlbum(url);
+      if(Date.now()-(photoAlbumCheckedAt.get(key)||0)<60000 && albumMedia(previous).length)return previous;
+      const result=await requestPublicData({action:"photoAlbum",url},45000);
+      let album=result?.ok===true?result.album:null;
+      if(normalizedAlbumUrl(albumSourceUrl(album||{}))!==key||!albumMedia(album).length){
+        // Keep the last working gallery if Google Photos is temporarily unavailable.
+        if(!albumMedia(previous).length)throw new Error("PHOTO_ALBUM_UNAVAILABLE");
+        album=previous;
+      }else{
+        livePhotoAlbums.set(key,album);
       }
+      photoAlbumCheckedAt.set(key,Date.now());
       photoAlbumErrors.delete(url);return album;
     })().catch(()=>{
       photoAlbumErrors.set(url,lang==="es"?"No se han podido cargar las fotos de este álbum. Vuelve a intentarlo.":"This album’s photos could not be loaded. Please try again.");
     }).finally(()=>photoAlbumPending.delete(url));
     photoAlbumPending.set(url,pending);return pending;
+  }
+  async function refreshVisiblePhotoAlbum(){
+    const route=currentRoute(),parts=route.split("/");
+    let url="",id="";
+    try{
+      if(parts[0]==="photos")url=decodeURIComponent(parts.slice(2).join("/"));
+      if(parts[0]==="album"){
+        id=decodeURIComponent(parts[2]||"");
+        url=albumSourceUrl(lunchItems(parts[1]).find(item=>item.id===id));
+      }
+    }catch(e){return;}
+    if(!isGooglePhotosUrl(url))return;
+    const before=JSON.stringify(albumMedia(id?lunchAlbumCache.get(id):publishedPhotoAlbum(url)));
+    const album=await loadPhotoAlbum(url);
+    if(!album)return;
+    if(id)lunchAlbumCache.set(id,album);
+    if(currentRoute()===route && JSON.stringify(albumMedia(album))!==before)render();
   }
   function photoGallery(route){
     const parts=route.split("/"),origin=parts[1],es=lang==="es";
@@ -440,6 +464,7 @@
     return `<main class="lunch-album-page"><div class="album-toolbar"><div class="container">${backLink}<span>${escapeHtml(title)}</span></div></div><section class="section"><div class="container"><h1>${escapeHtml(title)}</h1>${content}<div class="album-bottom">${backLink}</div></div></section></main>`;
   }
   function initPhotoAlbumUI(){
+    refreshVisiblePhotoAlbum();
     const origin=routeSection(currentRoute());
     // Every Google Photos link, including links added in future sections, stays in the app.
     $$("a[href]").forEach(link=>{

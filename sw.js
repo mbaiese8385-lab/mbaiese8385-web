@@ -1,14 +1,14 @@
 const APP_PATH = "/mbaiese8385-web/";
 const BASE = new URL(APP_PATH, self.location.origin);
 const CACHE_PREFIX = `mba83-85-fam:${BASE.pathname}:`;
-const CACHE = `${CACHE_PREFIX}v38-circular-lightbox`;
+const CACHE = `${CACHE_PREFIX}v39-refresh-albums`;
 
 const SHELL = [
   "",
   "index.html",
   "styles.css?v=37",
   "data.js?v=32",
-  "app.js?v=38",
+  "app.js?v=39",
   "text-defaults.js?v=34",
   "manifest.webmanifest",
   "assets/mba83-85-fam-logo.png",
